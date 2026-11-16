@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/design_tokens.dart';
+import '../../../core/utils/money_formatter.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../../catalog/domain/category.dart';
 import '../../catalog/domain/product.dart';
@@ -13,6 +14,7 @@ import '../../catalog/presentation/widgets/product_card.dart';
 import '../../chat/presentation/chat_inbox_screen.dart';
 import '../../voice_search/presentation/widgets/voice_search_button.dart';
 import '../../checkout/presentation/vouchers_screen.dart';
+import '../../checkout/domain/checkout_quote.dart';
 import '../../orders/presentation/orders_screen.dart';
 import '../../wishlist/presentation/wishlist_screen.dart';
 import '../../profile/presentation/providers/delivery_details_provider.dart';
@@ -60,7 +62,8 @@ class HomeScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final categories = ref.watch(categoriesProvider);
     final products = ref.watch(productsProvider);
-    final cartCount = ref.watch(cartProvider).totalQuantity;
+    final cart = ref.watch(cartProvider);
+    final bestVoucher = DemoVoucher.bestFor(cart.selectedSubtotal);
 
     return SafeArea(
       child: ColoredBox(
@@ -68,7 +71,7 @@ class HomeScreen extends ConsumerWidget {
         child: Column(
           children: [
             _HomeSearchHeader(
-              cartCount: cartCount,
+              cartCount: cart.totalQuantity,
               onSearch: () => _openListing(context, search: true),
               onOpenChat: () => _openChatInbox(context),
               onOpenCart: onOpenCart,
@@ -120,8 +123,13 @@ class HomeScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: _HeroBanner(
-                      onTap: () =>
-                          _openListing(context, title: 'Khám phá hôm nay'),
+                      saving:
+                          bestVoucher?.discountFor(cart.selectedSubtotal) ?? 0,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const VouchersScreen(),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -408,8 +416,9 @@ class _HomeSearchHeader extends StatelessWidget {
 }
 
 class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({required this.onTap});
+  const _HeroBanner({required this.onTap, required this.saving});
   final VoidCallback onTap;
+  final int saving;
 
   @override
   Widget build(BuildContext context) {
@@ -446,7 +455,7 @@ class _HeroBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Mở app,\nmở niềm vui!',
+                      'Mua sắm vui,\ntiết kiệm hơn',
                       style: theme.textTheme.headlineMedium?.copyWith(
                         color: const Color(0xFF982C19),
                         height: 1.12,
@@ -455,9 +464,14 @@ class _HeroBanner extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Deal xinh cho ngày mới',
-                      style: TextStyle(color: Color(0xFF963E27), fontSize: 12),
+                    Text(
+                      saving > 0
+                          ? 'Giỏ hàng có thể giảm ${formatVnd(saving)}'
+                          : DemoVoucher.available.first.description,
+                      style: const TextStyle(
+                        color: Color(0xFF963E27),
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Container(
@@ -474,7 +488,7 @@ class _HeroBanner extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              'Khám phá ngay',
+                              'Xem mã ưu đãi',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,

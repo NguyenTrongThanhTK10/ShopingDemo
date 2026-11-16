@@ -49,6 +49,37 @@ class DemoVoucher {
     return null;
   }
 
+  /// Prefer the largest actual saving, then the lower spending requirement.
+  /// This only compares offers; applying a code remains the buyer's choice.
+  static DemoVoucher? bestFor(int subtotal) {
+    DemoVoucher? best;
+    for (final voucher in available) {
+      final discount = voucher.discountFor(subtotal);
+      if (discount <= 0) continue;
+      if (best == null ||
+          discount > best.discountFor(subtotal) ||
+          (discount == best.discountFor(subtotal) &&
+              voucher.minimumSpend < best.minimumSpend)) {
+        best = voucher;
+      }
+    }
+    return best;
+  }
+
+  static DemoVoucher? nextToUnlock(int subtotal) {
+    DemoVoucher? next;
+    for (final voucher in available) {
+      if (voucher.spendNeeded(subtotal) == 0) continue;
+      if (next == null || voucher.minimumSpend < next.minimumSpend) {
+        next = voucher;
+      }
+    }
+    return next;
+  }
+
+  int spendNeeded(int subtotal) =>
+      (minimumSpend - subtotal).clamp(0, minimumSpend);
+
   int discountFor(int subtotal) {
     if (subtotal < minimumSpend) return 0;
     return (amount + subtotal * percent ~/ 100)

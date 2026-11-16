@@ -15,12 +15,13 @@ import 'package:shopingdemo/features/payment/presentation/vnpay_payment_screen.d
 import 'package:shopingdemo/features/profile/presentation/providers/delivery_details_provider.dart';
 
 import '../domain/checkout_quote.dart';
-import 'vouchers_screen.dart';
+import 'widgets/voucher_summary_card.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
-  const CheckoutScreen({super.key, this.buyNowItems});
+  const CheckoutScreen({super.key, this.buyNowItems, this.initialVoucherCode});
 
   final List<CartLine>? buyNowItems;
+  final String? initialVoucherCode;
 
   @override
   ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -48,6 +49,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     _lines = List.unmodifiable(
       widget.buyNowItems ?? ref.read(cartProvider).selectedLines,
     );
+    final initialVoucher = DemoVoucher.find(widget.initialVoucherCode ?? '');
+    if (initialVoucher != null && initialVoucher.discountFor(_subtotal) > 0) {
+      _voucherCode = initialVoucher.code;
+    }
     _selectedPaymentMethod = ref.read(preferredPaymentMethodProvider);
     final deliveryDetails = ref.read(deliveryDetailsProvider);
     if (deliveryDetails != null) {
@@ -478,40 +483,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _SurfaceCard(
-                    padding: EdgeInsets.zero,
-                    child: ListTile(
-                      leading: Icon(
-                        Icons.confirmation_number_outlined,
-                        color: colors.primary,
-                      ),
-                      title: Text(_voucherCode ?? 'Chọn mã ưu đãi'),
-                      subtitle: Text(
-                        _voucherCode == null
-                            ? 'Khám phá mã giảm giá dành cho bạn'
-                            : voucherValid
-                            ? 'Tiết kiệm ${formatVnd(quote.discount)}'
-                            : 'Đơn chưa đủ điều kiện áp dụng',
-                      ),
-                      trailing: _voucherCode == null
-                          ? const Icon(Icons.chevron_right)
-                          : IconButton(
-                              tooltip: 'Bỏ mã ưu đãi',
-                              onPressed: () =>
-                                  setState(() => _voucherCode = null),
-                              icon: const Icon(Icons.close),
-                            ),
-                      onTap: () async {
-                        final code = await Navigator.of(context).push<String>(
-                          MaterialPageRoute(
-                            builder: (_) => VouchersScreen(subtotal: _subtotal),
-                          ),
-                        );
-                        if (mounted && code != null) {
-                          setState(() => _voucherCode = code);
-                        }
-                      },
-                    ),
+                  VoucherSummaryCard(
+                    subtotal: _subtotal,
+                    voucherCode: _voucherCode,
+                    onChanged: (code) => setState(() => _voucherCode = code),
                   ),
                   const SizedBox(height: 12),
                   _SectionTitle(
@@ -592,6 +567,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   fontWeight: FontWeight.bold,
                                 ),
                           ),
+                          if (quote.discount > 0)
+                            Text(
+                              'Đã tiết kiệm ${formatVnd(quote.discount)}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.secondary),
+                            ),
                         ],
                       ),
                     ),

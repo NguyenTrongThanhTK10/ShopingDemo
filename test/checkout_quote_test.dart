@@ -28,6 +28,29 @@ const product = Product(
 );
 
 void main() {
+  test('recommendation uses eligible savings, thresholds, ties and caps', () {
+    for (final subtotal in [-1, 0, 199999]) {
+      expect(DemoVoucher.bestFor(subtotal), isNull);
+    }
+    for (final subtotal in [200000, 299999, 300000, 399000, 1000000]) {
+      final best = DemoVoucher.bestFor(subtotal)!;
+      expect(best.code, 'LUMI10');
+      for (final other in DemoVoucher.available) {
+        expect(
+          best.discountFor(subtotal),
+          greaterThanOrEqualTo(other.discountFor(subtotal)),
+        );
+      }
+    }
+    expect(DemoVoucher.bestFor(300000)!.minimumSpend, 200000);
+    expect(DemoVoucher.bestFor(1000000)!.discountFor(1000000), 50000);
+    expect(DemoVoucher.nextToUnlock(189000)!.code, 'LUMI10');
+    expect(DemoVoucher.nextToUnlock(200000)!.code, 'LUMI30');
+    expect(DemoVoucher.nextToUnlock(300000), isNull);
+    expect(DemoVoucher.find('lumi10')!.spendNeeded(189000), 11000);
+    expect(DemoVoucher.find('lumi10')!.spendNeeded(200000), 0);
+  });
+
   test(
     'discount honors threshold, normalization, cap and whole-dong rounding',
     () {

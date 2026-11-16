@@ -12,6 +12,7 @@ import '../../payment/presentation/providers/payment_preferences_provider.dart';
 import '../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../wishlist/presentation/wishlist_screen.dart';
 import '../../checkout/presentation/vouchers_screen.dart';
+import '../../checkout/presentation/providers/saved_vouchers_provider.dart';
 import '../../reviews/presentation/my_reviews_screen.dart';
 import 'account_details_screen.dart';
 import 'delivery_details_screen.dart';
@@ -162,7 +163,8 @@ class ProfileScreen extends ConsumerWidget {
                     _AccountActionTile(
                       icon: Icons.confirmation_number_outlined,
                       title: 'Ưu đãi của bạn',
-                      subtitle: 'Mã giảm giá và điều kiện áp dụng',
+                      subtitle:
+                          '${ref.watch(savedVouchersProvider).length} mã đã lưu · Xem điều kiện áp dụng',
                       onTap: () => _openPage(context, const VouchersScreen()),
                     ),
                   ],

@@ -9,14 +9,31 @@ import 'package:shopingdemo/features/catalog/presentation/widgets/product_image.
 import 'package:shopingdemo/features/catalog/presentation/widgets/quantity_stepper.dart';
 import 'package:shopingdemo/features/chat/presentation/chat_screen.dart';
 import 'package:shopingdemo/features/checkout/presentation/checkout_screen.dart';
+import 'package:shopingdemo/features/checkout/domain/checkout_quote.dart';
+import 'package:shopingdemo/features/checkout/presentation/widgets/voucher_summary_card.dart';
 
-class CartScreen extends ConsumerWidget {
+class CartScreen extends ConsumerStatefulWidget {
   const CartScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends ConsumerState<CartScreen> {
+  String? _voucherCode;
+
+  @override
+  Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     final colors = Theme.of(context).colorScheme;
+    ref.listen(cartProvider, (_, next) {
+      final voucher = DemoVoucher.find(_voucherCode ?? '');
+      if (voucher != null && voucher.discountFor(next.selectedSubtotal) == 0) {
+        setState(() => _voucherCode = null);
+      }
+    });
+    final voucher = DemoVoucher.find(_voucherCode ?? '');
+    final discount = voucher?.discountFor(cart.selectedSubtotal) ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: Text('Giỏ hàng (${cart.totalQuantity})')),
@@ -38,12 +55,23 @@ class CartScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 8),
                       ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: VoucherSummaryCard(
+                          subtotal: cart.selectedSubtotal,
+                          voucherCode: _voucherCode,
+                          onChanged: (code) =>
+                              setState(() => _voucherCode = code),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 _CartCheckoutBar(
                   selectedCount: cart.selectedCount,
                   subtotal: cart.selectedSubtotal,
+                  discount: discount,
+                  voucherCode: discount > 0 ? _voucherCode : null,
                 ),
               ],
             ),
@@ -78,7 +106,7 @@ class _InfoBanner extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Chọn sản phẩm muốn mua. Phí giao hàng và ưu đãi được tính ở bước tiếp theo.',
+              'Chọn sản phẩm và mã ưu đãi. Phí giao hàng được xác nhận khi thanh toán.',
               style: TextStyle(color: colors.onPrimaryContainer),
             ),
           ),
@@ -268,10 +296,17 @@ class _CartLineTile extends ConsumerWidget {
 }
 
 class _CartCheckoutBar extends ConsumerWidget {
-  const _CartCheckoutBar({required this.selectedCount, required this.subtotal});
+  const _CartCheckoutBar({
+    required this.selectedCount,
+    required this.subtotal,
+    required this.discount,
+    required this.voucherCode,
+  });
 
   final int selectedCount;
   final int subtotal;
+  final int discount;
+  final String? voucherCode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,13 +353,19 @@ class _CartCheckoutBar extends ConsumerWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      formatVnd(subtotal),
+                      formatVnd(subtotal - discount),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: colors.primary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
+                  if (discount > 0)
+                    Text(
+                      'Giảm ${formatVnd(discount)}',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.secondary),
+                    ),
                 ],
               ),
             ),
@@ -339,7 +380,8 @@ class _CartCheckoutBar extends ConsumerWidget {
                     ? null
                     : () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const CheckoutScreen(),
+                          builder: (_) =>
+                              CheckoutScreen(initialVoucherCode: voucherCode),
                         ),
                       ),
                 child: const FittedBox(child: Text('Thanh toán')),
