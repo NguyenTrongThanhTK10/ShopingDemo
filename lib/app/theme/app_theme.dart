@@ -19,7 +19,7 @@ abstract final class AppTheme {
           seedColor: AppColors.coral,
           brightness: brightness,
         ).copyWith(
-          primary: isDark ? const Color(0xFFFF8B69) : AppColors.coralDark,
+          primary: isDark ? const Color(0xFFFF8B69) : AppColors.coral,
           onPrimary: isDark ? const Color(0xFF38190E) : AppColors.white,
           primaryContainer: isDark
               ? const Color(0xFF563026)

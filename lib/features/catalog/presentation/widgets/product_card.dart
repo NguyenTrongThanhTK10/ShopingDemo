@@ -51,7 +51,7 @@ class ProductCard extends ConsumerWidget {
       color: colors.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .7)),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(2),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -64,6 +64,28 @@ class ProductCard extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [
                   ProductImage(product: product, compact: true),
+                  Positioned(
+                    left: 0,
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      color: colors.primaryContainer.withValues(alpha: .95),
+                      child: Text(
+                        product.shopName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: colors.onPrimaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
                   Positioned(
                     top: 4,
                     left: 4,
@@ -93,7 +115,7 @@ class ProductCard extends ConsumerWidget {
                       right: 0,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFE6A1),
+                          color: const Color(0xFFFFE97A),
                           borderRadius: const BorderRadius.only(
                             bottomLeft: Radius.circular(4),
                           ),
@@ -134,7 +156,7 @@ class ProductCard extends ConsumerWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w400,
                         height: 1.22,
                         fontSize: compact ? 12.5 : 14,
                       ),

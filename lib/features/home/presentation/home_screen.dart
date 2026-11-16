@@ -119,43 +119,47 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _HeroBanner(
-                      saving:
-                          bestVoucher?.discountFor(cart.selectedSubtotal) ?? 0,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const VouchersScreen(),
-                        ),
+                  _HeroBanner(
+                    saving:
+                        bestVoucher?.discountFor(cart.selectedSubtotal) ?? 0,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const VouchersScreen(),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  _ShoppingBenefits(
+                    onVouchers: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const VouchersScreen(),
+                      ),
+                    ),
+                    onOrders: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OrdersScreen(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Container(
+                    color: theme.colorScheme.surface,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
                         _QuickAction(
-                          icon: Icons.confirmation_number_outlined,
-                          label: 'Ưu đãi',
+                          icon: Icons.bolt_rounded,
+                          label: 'Săn deal',
                           color: const Color(0xFFFFEEE8),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const VouchersScreen(),
-                            ),
-                          ),
+                          onTap: () => _openListing(context),
                         ),
                         _QuickAction(
-                          icon: Icons.receipt_long_outlined,
-                          label: 'Đơn mua',
+                          icon: Icons.forum_outlined,
+                          label: 'Chat với shop',
                           color: const Color(0xFFFFF3DD),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const OrdersScreen(),
-                            ),
-                          ),
+                          onTap: () => _openChatInbox(context),
                         ),
                         _QuickAction(
                           icon: Icons.favorite_border_rounded,
@@ -182,12 +186,14 @@ class HomeScreen extends ConsumerWidget {
                     action: 'Xem tất cả',
                     onAction: () => _openListing(context),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
                   categories.when(
                     data: (items) => items.isEmpty
                         ? const _InlineMessage(message: 'Chưa có danh mục nào.')
-                        : SizedBox(
-                            height: 86,
+                        : Container(
+                            color: theme.colorScheme.surface,
+                            height: 96,
+                            padding: const EdgeInsets.only(top: 8),
                             child: ListView.separated(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -214,14 +220,9 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  _SectionHeading(
-                    title: 'Được yêu thích',
-                    subtitle: 'Khám phá những lựa chọn nổi bật',
-                    action: 'Xem thêm',
-                    onAction: () =>
-                        _openListing(context, title: 'Được yêu thích'),
+                  _SaleHeading(
+                    onTap: () => _openListing(context, title: 'Được yêu thích'),
                   ),
-                  const SizedBox(height: 12),
                   products.when(
                     data: (items) => items.isEmpty
                         ? const _InlineMessage(
@@ -229,15 +230,15 @@ class HomeScreen extends ConsumerWidget {
                           )
                         : SizedBox(
                             key: const ValueKey('home-featured-products'),
-                            height: 258,
+                            height: 272,
                             child: ListView.separated(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                                horizontal: 8,
                               ),
                               scrollDirection: Axis.horizontal,
                               itemCount: items.length > 6 ? 6 : items.length,
                               separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: 6),
                               itemBuilder: (context, index) => SizedBox(
                                 width: 152,
                                 child: ProductCard(
@@ -255,34 +256,52 @@ class HomeScreen extends ConsumerWidget {
                       onRetry: () => ref.invalidate(productsProvider),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  _SectionHeading(
-                    title: 'GỢI Ý HÔM NAY',
-                    action: 'Khám phá',
-                    onAction: () => _openListing(context),
-                  ),
                   const SizedBox(height: 12),
+                  Material(
+                    color: theme.colorScheme.surface,
+                    child: InkWell(
+                      onTap: () => _openListing(context),
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: AppColors.coral,
+                              width: 3,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          'GỢI Ý HÔM NAY',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   products.when(
                     data: (items) => items.isEmpty
                         ? const SizedBox.shrink()
                         : Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
                             child: LayoutBuilder(
                               builder: (context, constraints) {
-                                final columns = constraints.maxWidth >= 720
-                                    ? 4
-                                    : 2;
+                                final columns = (constraints.maxWidth / 180)
+                                    .floor()
+                                    .clamp(2, 6);
                                 return GridView.builder(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: items.length > 8
-                                      ? 8
-                                      : items.length,
+                                  itemCount: items.length,
                                   gridDelegate:
                                       SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: columns,
-                                        mainAxisSpacing: 10,
-                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 6,
+                                        crossAxisSpacing: 6,
                                         childAspectRatio: .60,
                                       ),
                                   itemBuilder: (context, index) => ProductCard(
@@ -362,7 +381,7 @@ class _HomeSearchHeader extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Tìm sản phẩm, thương hiệu...',
+                                'Săn deal giá tốt hôm nay',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -401,12 +420,11 @@ class _HomeSearchHeader extends StatelessWidget {
               tooltip: 'Mở lịch sử chat',
               onPressed: onOpenChat,
               style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: .14),
                 foregroundColor: Colors.white,
                 fixedSize: const Size(44, 44),
                 padding: EdgeInsets.zero,
               ),
-              icon: const Icon(Icons.forum_rounded, size: 23),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 25),
             ),
           ],
         ),
@@ -422,123 +440,260 @@ class _HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Material(
-      color: const Color(0xFFFFE9DE),
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
+      color: AppColors.coral,
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        child: Ink(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFFFE9DE), Color(0xFFFFCFB6)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFF7337), Color(0xFFEE4D2D), Color(0xFFD92D24)],
             ),
           ),
-          padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Column(
             children: [
-              Expanded(
-                flex: 6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                child: Row(
                   children: [
-                    const Text(
-                      'LUMI MARKET',
-                      style: TextStyle(
-                        fontSize: 10,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF9B351D),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Mua sắm vui,\ntiết kiệm hơn',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        color: const Color(0xFF982C19),
-                        height: 1.12,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      saving > 0
-                          ? 'Giỏ hàng có thể giảm ${formatVnd(saving)}'
-                          : DemoVoucher.available.first.description,
-                      style: const TextStyle(
-                        color: Color(0xFF963E27),
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.coralDark,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
+                    Expanded(
+                      flex: 6,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
+                          const Text(
+                            'LUMI MARKET',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              letterSpacing: 2,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
                             child: Text(
-                              'Xem mã ưu đãi',
+                              'SĂN DEAL HỜI\nMUA GÌ CŨNG RẺ',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 25,
+                                height: 1.12,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
-                          SizedBox(width: 4),
-                          Icon(
-                            Icons.arrow_forward,
-                            color: Colors.white,
-                            size: 14,
+                          const SizedBox(height: 10),
+                          Text(
+                            saving > 0
+                                ? 'Giỏ hàng có thể giảm ${formatVnd(saving)}'
+                                : 'Voucher mỗi ngày • Thỏa thích mua sắm',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFEEBB),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: const Text(
+                              'SĂN VOUCHER NGAY  ›',
+                              style: TextStyle(
+                                color: Color(0xFFA83414),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 4,
+                      child: Transform.rotate(
+                        angle: -.06,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x402F1000),
+                                blurRadius: 16,
+                                offset: Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: Image.asset(
+                                  'assets/products/earbuds.jpg',
+                                  height: 108,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'DEAL ĐÁNG SĂN',
+                                style: TextStyle(
+                                  color: AppColors.coral,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 4,
-                child: Transform.rotate(
-                  angle: -.07,
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x229B351D),
-                          blurRadius: 18,
-                          offset: Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(
-                        'assets/products/earbuds.jpg',
-                        height: 138,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShoppingBenefits extends StatelessWidget {
+  const _ShoppingBenefits({required this.onVouchers, required this.onOrders});
+  final VoidCallback onVouchers;
+  final VoidCallback onOrders;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _benefit(
+                context,
+                Icons.confirmation_number_outlined,
+                'Kho voucher',
+                'Lưu mã, mua giá tốt',
+                onVouchers,
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              indent: 12,
+              endIndent: 12,
+              color: colors.outlineVariant,
+            ),
+            Expanded(
+              child: _benefit(
+                context,
+                Icons.local_shipping_outlined,
+                'Đơn mua',
+                'Theo dõi giao hàng',
+                onOrders,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _benefit(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, color: Theme.of(context).colorScheme.primary, size: 24),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SaleHeading extends StatelessWidget {
+  const _SaleHeading({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DEAL CHỚP NHOÁNG',
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontSize: 18,
+                      fontStyle: FontStyle.italic,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text('Được yêu thích', style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: onTap,
+              child: const Text('Xem tất cả ›', style: TextStyle(fontSize: 11)),
+            ),
+          ],
         ),
       ),
     );
@@ -572,7 +727,7 @@ class _QuickAction extends StatelessWidget {
               height: 46,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: theme.colorScheme.primary, size: 27),
             ),
@@ -583,7 +738,7 @@ class _QuickAction extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -611,13 +766,12 @@ class _CategoryShortcut extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              height: 52,
-              width: 52,
+              height: 56,
+              width: 56,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border.all(color: colors.outlineVariant),
-                borderRadius: BorderRadius.circular(16),
+                color: colors.primaryContainer,
+                shape: BoxShape.circle,
               ),
               child: CategoryIcon(categoryId: category.id, size: 25),
             ),
@@ -643,19 +797,18 @@ class _SectionHeading extends StatelessWidget {
     required this.title,
     required this.action,
     required this.onAction,
-    this.subtitle,
   });
 
   final String title;
-  final String? subtitle;
   final String action;
   final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+    return Container(
+      color: theme.colorScheme.surface,
+      padding: const EdgeInsets.only(left: 12, right: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -666,18 +819,9 @@ class _SectionHeading extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
