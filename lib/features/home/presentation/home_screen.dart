@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/design_tokens.dart';
-import '../../../core/utils/money_formatter.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../../catalog/domain/category.dart';
 import '../../catalog/domain/filter_products.dart';
@@ -11,6 +10,7 @@ import '../../catalog/presentation/categories_screen.dart';
 import '../../catalog/presentation/product_detail_screen.dart';
 import '../../catalog/presentation/product_list_screen.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
+import '../../catalog/presentation/providers/recently_viewed_provider.dart';
 import '../../catalog/presentation/widgets/category_icon.dart';
 import '../../catalog/presentation/widgets/product_card.dart';
 import '../../chat/presentation/chat_inbox_screen.dart';
@@ -21,9 +21,11 @@ import '../../orders/presentation/orders_screen.dart';
 import '../../profile/presentation/delivery_details_screen.dart';
 import '../../profile/presentation/providers/delivery_details_provider.dart';
 import '../../voice_search/presentation/widgets/voice_search_button.dart';
+import '../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../wishlist/presentation/wishlist_screen.dart';
-
-const _featuredCardWidth = 164.0;
+import '../domain/recommend_products.dart';
+import 'widgets/home_offer_banner.dart';
+import 'widgets/home_product_strips.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({
@@ -48,21 +50,33 @@ class HomeScreen extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider);
     final products = ref.watch(productsProvider);
     final cart = ref.watch(cartProvider);
-    final subtotal = cart.selectedSubtotal;
+    final recentIds = ref.watch(recentlyViewedProvider);
+    final favoriteIds = ref.watch(wishlistProvider);
     final appliedVoucher = DemoVoucher.find(
       ref.watch(cartVoucherProvider) ?? '',
     );
-    final bestVoucher = appliedVoucher ?? DemoVoucher.bestFor(subtotal);
-    final nextVoucher = DemoVoucher.nextToUnlock(subtotal);
-    final productItems = products.asData?.value ?? const <Product>[];
-    final featuredIds = filterProducts(productItems)
+    final productItems = products.value ?? const <Product>[];
+    final productsById = {
+      for (final product in productItems) product.id: product,
+    };
+    final recentlyViewed = [for (final id in recentIds) ?productsById[id]];
+    final recommendations = recommendProducts(
+      productItems,
+      recentIds: recentIds,
+      favoriteIds: favoriteIds,
+    ).take(6).toList();
+    final recommendedIds = {for (final product in recommendations) product.id};
+    final discoveryProducts = productItems
+        .where((product) => !recommendedIds.contains(product.id))
+        .toList();
+    final featuredIds = filterProducts(discoveryProducts)
         .take(6)
         .map((product) => product.id)
         .toSet();
-    final featured = productItems
+    final featured = discoveryProducts
         .where((product) => featuredIds.contains(product.id))
         .toList();
-    final moreProducts = productItems
+    final moreProducts = discoveryProducts
         .where((product) => !featuredIds.contains(product.id))
         .toList();
 
@@ -118,12 +132,11 @@ class HomeScreen extends ConsumerWidget {
                                 const DeliveryDetailsScreen(),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            _HeroBanner(
-                              saving: bestVoucher?.discountFor(subtotal) ?? 0,
-                              appliedCode: appliedVoucher?.code,
-                              nextVoucher: nextVoucher,
-                              onTap: openVouchers,
+                            const SizedBox(height: 12),
+                            HomeOfferBanner(
+                              subtotal: cart.selectedSubtotal,
+                              appliedVoucher: appliedVoucher,
+                              onOpen: openVouchers,
                             ),
                             const SizedBox(height: 16),
                             _ShoppingShortcuts(
@@ -166,7 +179,47 @@ class HomeScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                      if (recentlyViewed.isNotEmpty) ...[
+                        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                        SliverToBoxAdapter(
+                          child: _SectionHeading(
+                            title: 'Đã xem gần đây',
+                            icon: Icons.history_rounded,
+                            actionLabel: 'Xóa lịch sử',
+                            actionIcon: Icons.delete_outline_rounded,
+                            onAction: () => ref
+                                .read(recentlyViewedProvider.notifier)
+                                .clear(),
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: RecentlyViewedStrip(
+                            key: const ValueKey('home-recently-viewed'),
+                            products: recentlyViewed,
+                            onSelect: (product) =>
+                                _openProduct(context, product),
+                          ),
+                        ),
+                      ],
+                      if (recommendations.isNotEmpty) ...[
+                        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                        const SliverToBoxAdapter(
+                          child: _SectionHeading(
+                            title: 'Gợi ý cho bạn',
+                            description: 'Cùng danh mục với sản phẩm bạn đã xem hoặc yêu thích.',
+                            icon: Icons.auto_awesome_outlined,
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: HomeProductStrip(
+                            key: const ValueKey('home-recommendations'),
+                            products: recommendations,
+                            onSelect: (product) =>
+                                _openProduct(context, product),
+                          ),
+                        ),
+                      ],
+                      const SliverToBoxAdapter(child: SizedBox(height: 20)),
                       SliverToBoxAdapter(
                         child: _SectionHeading(
                           title: 'Được yêu thích',
@@ -182,39 +235,16 @@ class HomeScreen extends ConsumerWidget {
                               ? const _InlineMessage(
                                   message: 'Chưa có sản phẩm.',
                                 )
-                              : SizedBox(
-                                  height: ProductCard.gridItemHeight(
-                                    context,
-                                    _featuredCardWidth,
-                                  ),
-                                  child: ListView.separated(
-                                    key: const ValueKey(
-                                      'home-featured-products',
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                    ),
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: featured.length,
-                                    separatorBuilder: (_, _) =>
-                                        const SizedBox(width: 12),
-                                    itemBuilder: (context, index) => SizedBox(
-                                      width: _featuredCardWidth,
-                                      child: ProductCard(
-                                        product: featured[index],
-                                        compact: true,
-                                        onTap: () => _openProduct(
-                                          context,
-                                          featured[index],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                              : HomeProductStrip(
+                                  key: const ValueKey('home-featured-products'),
+                                  products: featured,
+                                  onSelect: (product) =>
+                                      _openProduct(context, product),
                                 ),
                           loading: () => _LoadingStrip(
                             height: ProductCard.gridItemHeight(
                               context,
-                              _featuredCardWidth,
+                              HomeProductStrip.cardWidth,
                             ),
                           ),
                           error: (_, _) => _InlineMessage(
@@ -398,214 +428,77 @@ class _StoreHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Row(
+        spacing: AppSpacing.sm,
         children: [
-          Semantics(
-            header: true,
-            child: Text('Lumi Market', style: theme.textTheme.headlineLarge),
-          ),
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 19,
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      address == null
-                          ? 'Chọn địa chỉ nhận hàng'
-                          : 'Giao đến $address',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 17,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Icon(
+              Icons.shopping_bag_rounded,
+              color: colors.onPrimary,
+              size: 24,
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({
-    required this.onTap,
-    required this.saving,
-    required this.appliedCode,
-    required this.nextVoucher,
-  });
-
-  final VoidCallback onTap;
-  final int saving;
-  final String? appliedCode;
-  final DemoVoucher? nextVoucher;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final foreground = dark ? const Color(0xFFFFE3D4) : const Color(0xFF57291D);
-    final background = dark ? const Color(0xFF39262A) : const Color(0xFFFFE8DA);
-    final accent = dark ? const Color(0xFF614035) : const Color(0xFFF2C5AF);
-    final frame = dark ? const Color(0xFF855D4F) : const Color(0xFFFFF2E9);
-    final colors = theme.colorScheme;
-    final subtitle = saving > 0
-        ? appliedCode == null
-              ? 'Theo sản phẩm đã chọn'
-              : 'Mã $appliedCode trong giỏ'
-        : nextVoucher == null
-        ? null
-        : 'Từ đơn ${formatVnd(nextVoucher!.minimumSpend).replaceAll(' ₫', '\u00a0₫')}';
-
-    return Material(
-      borderRadius: BorderRadius.circular(AppRadius.xl + 4),
-      color: background,
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [background, accent]),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final scaledBody = MediaQuery.textScalerOf(context).scale(14);
-            final wide = constraints.maxWidth >= 640;
-            final photoFraction = scaledBody > 16.8 && !wide ? .36 : .45;
-            final photoWidth = (constraints.maxWidth * photoFraction).clamp(
-              0.0,
-              440.0,
-            );
-            final showPhoto = constraints.maxWidth >= 265 && scaledBody <= 22;
-            final portrait = BorderRadius.circular(88);
-            return Stack(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (showPhoto)
-                  Positioned(
-                    right: 12,
-                    top: 12,
-                    bottom: 12,
-                    width: photoWidth - 8,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: frame,
-                        borderRadius: portrait,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: ClipRRect(
-                          borderRadius: portrait,
-                          child: Image.asset(
-                            'assets/products/earbuds.jpg',
-                            fit: BoxFit.cover,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
-                      ),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Lumi Market',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: wide ? 190 : 176),
+                ),
+                InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      wide ? 32 : 18,
-                      18,
-                      showPhoto ? photoWidth + 12 : 18,
-                      18,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
                       children: [
-                        Text(
-                          saving > 0
-                              ? '${appliedCode == null ? 'Có thể giảm' : 'Đã giảm'}${wide ? ' ' : '\n'}${formatVnd(saving).replaceAll(' ₫', '\u00a0₫')}'
-                              : wide
-                              ? 'Ưu đãi mua sắm'
-                              : 'Ưu đãi\nmua sắm',
-                          style:
-                              (wide
-                                      ? theme.textTheme.headlineLarge
-                                      : theme.textTheme.headlineMedium)
-                                  ?.copyWith(
-                                    color: foreground,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -.6,
-                                    height: 1.1,
-                                  ),
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 17,
+                          color: colors.primary,
                         ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            subtitle,
+                        Flexible(
+                          child: Text(
+                            address == null
+                                ? 'Chọn địa chỉ nhận hàng'
+                                : 'Giao đến $address',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: foreground,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 12),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'Xem voucher',
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(color: colors.onPrimary),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 15,
-                                  color: colors.onPrimary,
-                                ),
-                              ],
-                            ),
-                          ),
+                        ),
+                        Icon(
+                          Icons.expand_more_rounded,
+                          size: 17,
+                          color: colors.onSurfaceVariant,
                         ),
                       ],
                     ),
                   ),
                 ),
-                Positioned.fill(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(onTap: onTap),
-                  ),
-                ),
               ],
-            );
-          },
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -657,38 +550,37 @@ class _ShoppingShortcuts extends StatelessWidget {
         onCategories,
       ),
     ];
-    return IntrinsicHeight(
-      child: Row(
-        spacing: 7,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (icon, label, fill, ink, onTap) in shortcuts)
-            Expanded(
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (icon, label, fill, ink, onTap) in shortcuts)
+              Expanded(
                 child: InkWell(
                   onTap: onTap,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
+                      horizontal: AppSpacing.xxs,
+                      vertical: AppSpacing.sm,
                     ),
                     child: Column(
+                      spacing: 6,
                       children: [
                         Container(
-                          width: 36,
-                          height: 36,
+                          width: 38,
+                          height: 38,
                           decoration: BoxDecoration(
                             color: fill,
-                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                           ),
                           child: Icon(icon, size: 22, color: ink),
                         ),
-                        const SizedBox(height: 7),
                         Text(
                           label,
                           textAlign: TextAlign.center,
@@ -699,8 +591,8 @@ class _ShoppingShortcuts extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -717,62 +609,90 @@ class _CategoryStrip extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.3;
-    return SizedBox(
-      height: 58 + labelHeight * 2,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final category = categories[index];
-          return Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: () => onSelect(category),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: SizedBox(
-                width: 72,
-                child: Column(
-                  children: [
-                    Container(
-                      height: 50,
-                      width: 54,
-                      decoration: BoxDecoration(
-                        color: colors.secondaryContainer,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
+    const gap = AppSpacing.xs;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth - AppSpacing.md * 2;
+        final categoryWidth = ((availableWidth + gap) / categories.length - gap)
+            .clamp(75.0, 180.0);
+        return SizedBox(
+          height: 62 + labelHeight * 2,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            scrollDirection: Axis.horizontal,
+            itemCount: categories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: gap),
+            itemBuilder: (context, index) {
+              final category = categories[index];
+              return SizedBox(
+                width: categoryWidth,
+                child: Card(
+                  color: colors.surface,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    side: BorderSide(color: colors.outlineVariant),
+                  ),
+                  child: InkWell(
+                    onTap: () => onSelect(category),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      child: Column(
+                        spacing: 6,
+                        children: [
+                          Container(
+                            height: 40,
+                            width: 40,
+                            decoration: BoxDecoration(
+                              color: colors.secondaryContainer,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
+                            child: CategoryIcon(
+                              categoryId: category.id,
+                              size: 22,
+                            ),
+                          ),
+                          Text(
+                            category.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelMedium,
+                          ),
+                        ],
                       ),
-                      child: CategoryIcon(categoryId: category.id, size: 24),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      category.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelMedium,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          );
-        },
-      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, required this.onAction});
+  const _SectionHeading({
+    required this.title,
+    this.description,
+    this.icon,
+    this.onAction,
+    this.actionLabel = 'Xem tất cả',
+    this.actionIcon = Icons.arrow_forward_rounded,
+  });
 
   final String title;
-  final VoidCallback onAction;
+  final String? description;
+  final IconData? icon;
+  final VoidCallback? onAction;
+  final String actionLabel;
+  final IconData actionIcon;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const action = 'Xem tất cả';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 10, 5),
       child: LayoutBuilder(
@@ -783,33 +703,58 @@ class _SectionHeading extends StatelessWidget {
           return Row(
             children: [
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(title, style: theme.textTheme.titleLarge),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Row(
+                      spacing: 8,
+                      children: [
+                        if (icon case final leading?)
+                          Icon(
+                            leading,
+                            size: 21,
+                            color: theme.colorScheme.primary,
+                          ),
+                        Flexible(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (description case final detail?)
+                      Text(detail, style: theme.textTheme.bodySmall),
+                  ],
                 ),
               ),
-              if (compact)
-                IconButton.filledTonal(
-                  tooltip: action,
-                  onPressed: onAction,
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                )
-              else
-                TextButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 15),
-                  iconAlignment: IconAlignment.end,
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  label: Text(
-                    action,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w700,
+              if (onAction != null)
+                if (compact)
+                  IconButton.filledTonal(
+                    tooltip: actionLabel,
+                    onPressed: onAction,
+                    icon: Icon(actionIcon, size: 18),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: onAction,
+                    icon: Icon(actionIcon, size: 15),
+                    iconAlignment: IconAlignment.end,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    label: Text(
+                      actionLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
             ],
           );
         },

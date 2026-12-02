@@ -15,6 +15,7 @@ import '../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../domain/product.dart';
 import 'product_list_screen.dart';
 import 'providers/catalog_providers.dart';
+import 'providers/recently_viewed_provider.dart';
 import 'widgets/product_image.dart';
 import 'widgets/product_selection_sheet.dart';
 
@@ -37,6 +38,7 @@ class ProductDetailScreen extends ConsumerStatefulWidget {
 
 class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   String? _selectedVariantId;
+  String? _recordedProductId;
   int _quantity = 1;
   int _currentImageIndex = 0;
   late final PageController _imageController;
@@ -204,6 +206,18 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     );
   }
 
+  void _recordView(String productId) {
+    if (_recordedProductId == productId ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    _recordedProductId = productId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.productId != productId) return;
+      ref.read(recentlyViewedProvider.notifier).record(productId);
+    });
+  }
+
   @override
   void dispose() {
     _imageController.dispose();
@@ -242,6 +256,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           );
         }
 
+        _recordView(product.id);
         final variant = _selectedVariant(product);
         final stock = variant?.stock ?? 0;
         final price = variant?.price ?? product.price;
