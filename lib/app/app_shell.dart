@@ -22,12 +22,30 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell>
+    with SingleTickerProviderStateMixin {
+  late final _tabAnimation = AnimationController(
+    vsync: this,
+    duration: AppMotion.transition,
+    value: 1,
+  );
+  late final _tabOpacity = _tabAnimation.drive(
+    Tween(begin: .92, end: 1.0).chain(CurveTween(curve: Curves.easeOutCubic)),
+  );
   int _selectedIndex = 0;
 
   void _selectTab(int index) {
     if (_selectedIndex == index) return;
     setState(() => _selectedIndex = index);
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _tabAnimation.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabAnimation.dispose();
+    super.dispose();
   }
 
   void _openCart() {
@@ -42,7 +60,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final headerColor = Theme.of(context).brightness == Brightness.dark
+    final theme = Theme.of(context);
+    final headerColor = theme.brightness == Brightness.dark
         ? AppColors.profileHeaderDark
         : AppColors.profileHeaderLight;
     final readIds = ref.watch(notificationReadProvider);
@@ -50,7 +69,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         .where((item) => !readIds.contains(item.id))
         .length;
     final pages = <Widget>[
-      HomeScreen(onOpenCart: _openCart),
+      HomeScreen(onOpenCart: _openCart, onOpenCategories: () => _selectTab(1)),
       widget.categories,
       const LiveVideoScreen(),
       NotificationsScreen(onExplore: () => _selectTab(0)),
@@ -58,55 +77,88 @@ class _AppShellState extends ConsumerState<AppShell> {
     ];
 
     return Scaffold(
-      backgroundColor: headerColor,
+      backgroundColor: switch (_selectedIndex) {
+        0 => theme.colorScheme.surface,
+        1 => theme.scaffoldBackgroundColor,
+        _ => headerColor,
+      },
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: IndexedStack(index: _selectedIndex, children: pages),
-      ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: Theme.of(context).dividerColor),
-          ),
+        value: _selectedIndex < 2 && theme.brightness == Brightness.light
+            ? SystemUiOverlayStyle.dark
+            : SystemUiOverlayStyle.light,
+        child: FadeTransition(
+          opacity: _tabOpacity,
+          child: IndexedStack(index: _selectedIndex, children: pages),
         ),
-        child: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: _selectTab,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Trang chủ',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'Danh mục',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.live_tv_outlined),
-              selectedIcon: Icon(Icons.live_tv_rounded),
-              label: 'Live & Video',
-            ),
-            NavigationDestination(
-              icon: _notificationIcon(
-                Icons.notifications_none_rounded,
-                unreadCount,
+      ),
+      bottomNavigationBar: ColoredBox(
+        color: theme.scaffoldBackgroundColor,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Material(
+                color: theme.colorScheme.surface,
+                elevation: 2,
+                shadowColor: theme.colorScheme.shadow.withValues(alpha: .13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: NavigationBar(
+                  height:
+                      64 +
+                      (MediaQuery.textScalerOf(context).scale(10.5) - 10.5)
+                              .clamp(0.0, 4.0) *
+                          4,
+                  animationDuration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppMotion.transition,
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _selectTab,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  destinations: [
+                    const NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: 'Trang chủ',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view_rounded),
+                      label: 'Danh mục',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.live_tv_outlined),
+                      selectedIcon: Icon(Icons.live_tv_rounded),
+                      label: 'Live & Video',
+                    ),
+                    NavigationDestination(
+                      icon: _notificationIcon(
+                        Icons.notifications_none_rounded,
+                        unreadCount,
+                      ),
+                      selectedIcon: _notificationIcon(
+                        Icons.notifications_rounded,
+                        unreadCount,
+                        selected: true,
+                      ),
+                      label: 'Thông báo',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.person_outline_rounded),
+                      selectedIcon: Icon(Icons.person_rounded),
+                      label: 'Tôi',
+                    ),
+                  ],
+                ),
               ),
-              selectedIcon: _notificationIcon(
-                Icons.notifications_rounded,
-                unreadCount,
-                selected: true,
-              ),
-              label: 'Thông báo',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Tôi',
-            ),
-          ],
+          ),
         ),
       ),
     );

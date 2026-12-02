@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shopingdemo/core/utils/money_formatter.dart';
 import 'package:shopingdemo/features/orders/domain/demo_order.dart';
 import 'package:shopingdemo/features/orders/presentation/order_success_screen.dart';
-import 'package:shopingdemo/features/orders/presentation/orders_screen.dart';
+import 'package:shopingdemo/features/orders/presentation/order_tracking_screen.dart';
 import 'package:shopingdemo/features/orders/presentation/providers/orders_provider.dart';
 
 import '../domain/payment_types.dart';
@@ -17,10 +17,12 @@ class VietQrPaymentScreen extends ConsumerStatefulWidget {
     super.key,
     required this.order,
     this.config = const VietQrConfig(),
+    this.returnToOrder = false,
   });
 
   final DemoOrder order;
   final VietQrConfig config;
+  final bool returnToOrder;
 
   @override
   ConsumerState<VietQrPaymentScreen> createState() =>
@@ -83,6 +85,11 @@ class _VietQrPaymentScreenState extends ConsumerState<VietQrPaymentScreen> {
           paymentStatus: PaymentStatus.paid,
           orderStatus: 'Đã thanh toán',
         );
+
+    if (widget.returnToOrder) {
+      Navigator.of(context).pop();
+      return;
+    }
 
     final updatedOrder = widget.order.copyWith(
       paymentStatus: PaymentStatus.paid,
@@ -413,11 +420,22 @@ class _VietQrPaymentScreenState extends ConsumerState<VietQrPaymentScreen> {
             ),
             const SizedBox(height: 10),
             OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(builder: (_) => const OrdersScreen()),
-                );
-              },
+              onPressed: _isConfirming
+                  ? null
+                  : () {
+                      if (widget.returnToOrder) {
+                        Navigator.of(context).pop();
+                        return;
+                      }
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          builder: (_) => OrderTrackingScreen(
+                            orderId: widget.order.id,
+                            showOrderListLink: true,
+                          ),
+                        ),
+                      );
+                    },
               child: const Text('Thanh toán sau (Lưu đơn hàng)'),
             ),
           ],

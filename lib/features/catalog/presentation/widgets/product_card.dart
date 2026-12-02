@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/design_tokens.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../../reviews/presentation/providers/review_providers.dart';
 import '../../../wishlist/presentation/providers/wishlist_provider.dart';
@@ -20,6 +21,23 @@ class ProductCard extends ConsumerWidget {
   final VoidCallback onTap;
   final bool compact;
   final int? displayPrice;
+
+  static double gridItemHeight(BuildContext context, double width) {
+    final scale = MediaQuery.textScalerOf(context).scale(16);
+    return width * .8 + 140 + (scale - 16).clamp(0.0, double.infinity) * 5;
+  }
+
+  static SliverGridDelegate gridDelegate(BuildContext context, double width) {
+    const spacing = 12.0;
+    final columns = (width / 220).ceil().clamp(1, 6);
+    final itemWidth = (width - (columns - 1) * spacing) / columns;
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      mainAxisExtent: gridItemHeight(context, itemWidth),
+      mainAxisSpacing: spacing,
+      crossAxisSpacing: spacing,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,8 +68,8 @@ class ProductCard extends ConsumerWidget {
       elevation: 0,
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: .7)),
-        borderRadius: BorderRadius.circular(2),
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -63,62 +81,50 @@ class ProductCard extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ProductImage(product: product, compact: true),
-                  Positioned(
-                    left: 0,
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      color: colors.primaryContainer.withValues(alpha: .95),
-                      child: Text(
-                        product.shopName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: colors.onPrimaryContainer,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: ProductImage(product: product, compact: true),
                     ),
                   ),
                   Positioned(
-                    top: 4,
-                    left: 4,
+                    top: 8,
+                    right: 8,
                     child: IconButton.filledTonal(
                       tooltip: favorite ? 'Bỏ yêu thích' : 'Yêu thích sản phẩm',
                       isSelected: favorite,
                       style: IconButton.styleFrom(
                         backgroundColor: colors.surface.withValues(alpha: .94),
                         foregroundColor: colors.primary,
-                        minimumSize: const Size(40, 40),
-                        maximumSize: const Size(40, 40),
+                        fixedSize: const Size(40, 40),
                         iconSize: 20,
                       ),
                       onPressed: () => ref
                           .read(wishlistProvider.notifier)
                           .toggle(product.id),
-                      icon: Icon(
-                        favorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
+                      icon: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : AppMotion.quick,
+                        switchInCurve: Curves.easeOutCubic,
+                        child: Icon(
+                          favorite
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          key: ValueKey(favorite),
+                        ),
                       ),
                     ),
                   ),
                   if (hasDiscount)
                     Positioned(
-                      top: 0,
-                      right: 0,
+                      top: 12,
+                      left: 12,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFE97A),
-                          borderRadius: const BorderRadius.only(
-                            bottomLeft: Radius.circular(4),
-                          ),
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -128,8 +134,8 @@ class ProductCard extends ConsumerWidget {
                           child: Text(
                             '-$discount%',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: const Color(0xFFA12D18),
-                              fontWeight: FontWeight.w800,
+                              color: colors.onPrimaryContainer,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -140,8 +146,8 @@ class ProductCard extends ConsumerWidget {
             ),
             Padding(
               padding: compact
-                  ? const EdgeInsets.fromLTRB(8, 6, 8, 7)
-                  : const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                  ? const EdgeInsets.fromLTRB(10, 8, 10, 9)
+                  : const EdgeInsets.fromLTRB(12, 10, 12, 11),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -156,10 +162,19 @@ class ProductCard extends ConsumerWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w400,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.15,
                         height: 1.22,
                         fontSize: compact ? 12.5 : 14,
                       ),
+                    ),
+                  ),
+                  Text(
+                    product.shopName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                   SizedBox(height: compact ? 3 : 5),

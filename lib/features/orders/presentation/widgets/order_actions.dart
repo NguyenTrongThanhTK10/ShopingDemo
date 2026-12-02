@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../cart/presentation/cart_screen.dart';
 import '../../../cart/presentation/providers/cart_provider.dart';
 import '../../../catalog/presentation/providers/catalog_providers.dart';
+import '../../../payment/domain/payment_types.dart';
 import '../../domain/demo_order.dart';
 import '../providers/orders_provider.dart';
 
@@ -100,16 +101,20 @@ class _OrderActionsState extends ConsumerState<OrderActions> {
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
+    final stage = order.stage;
+    final colors = Theme.of(context).colorScheme;
+    final canSimulateReceipt =
+        stage != OrderStage.completed &&
+        stage != OrderStage.canceled &&
+        (order.paymentMethod == PaymentMethod.cod ||
+            order.paymentStatus == PaymentStatus.paid);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      alignment: WrapAlignment.end,
       children: [
-        if (order.canCancel)
-          OutlinedButton(onPressed: _cancel, child: const Text('Hủy đơn')),
         if (order.stage == OrderStage.awaitingConfirmation ||
             order.stage == OrderStage.awaitingPickup)
-          OutlinedButton.icon(
+          FilledButton.tonalIcon(
             onPressed: () =>
                 ref.read(ordersProvider.notifier).advanceDemoOrder(order.id),
             icon: const Icon(Icons.local_shipping_outlined, size: 18),
@@ -118,6 +123,22 @@ class _OrderActionsState extends ConsumerState<OrderActions> {
                   ? 'Mô phỏng chuẩn bị hàng'
                   : 'Mô phỏng giao hàng',
             ),
+          ),
+        if (order.canCancel)
+          OutlinedButton(onPressed: _cancel, child: const Text('Hủy đơn')),
+        if (canSimulateReceipt)
+          TextButton.icon(
+            style: stage == OrderStage.shipping
+                ? TextButton.styleFrom(
+                    backgroundColor: colors.secondaryContainer,
+                    foregroundColor: colors.onSecondaryContainer,
+                    minimumSize: const Size(48, 48),
+                  )
+                : null,
+            onPressed: () =>
+                ref.read(ordersProvider.notifier).completeDemoOrder(order.id),
+            icon: const Icon(Icons.inventory_2_outlined, size: 18),
+            label: const Text('Mô phỏng nhận hàng'),
           ),
         if (order.stage == OrderStage.completed ||
             order.stage == OrderStage.canceled)

@@ -52,6 +52,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('select-all-cart')));
     await tester.pumpAndSettle();
     expect(container.read(cartProvider).selectedSubtotal, 0);
+    expect(find.text('Đã chọn 0/2'), findsOneWidget);
     expect(
       tester
           .widget<FilledButton>(find.widgetWithText(FilledButton, 'Thanh toán'))
@@ -60,6 +61,13 @@ void main() {
     );
     await tester.tap(find.byKey(ValueKey('select-shop-${first.shopId}')));
     await tester.pumpAndSettle();
+    expect(find.text('Đã chọn 1/2'), findsOneWidget);
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('select-all-cart')))
+          .value,
+      isNull,
+    );
     expect(
       container.read(cartProvider).selectedLines.single.product.id,
       first.id,
@@ -248,6 +256,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('50 ml · Số lượng: 1'), findsOneWidget);
     expect(find.text('269.000 ₫'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('catalog sort menu updates the order and selected label', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await mount(tester, container, const ProductListScreen());
+
+    await tester.tap(find.text('Phổ biến'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Giá thấp đến cao'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    final cheapest = filterProducts(
+      products,
+      sortOrder: ProductSort.priceAsc,
+    ).first;
+    expect(
+      tester.widget<ProductCard>(find.byType(ProductCard).first).product.id,
+      cheapest.id,
+    );
+    expect(find.text('Giá thấp đến cao'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

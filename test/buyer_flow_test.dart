@@ -115,6 +115,10 @@ void main() {
     await tester.tap(find.text('Xem đơn hàng'));
     await tester.pumpAndSettle();
     expect(find.text('DEMO-0001'), findsOneWidget);
+    expect(find.text('Hành trình đơn hàng'), findsOneWidget);
+    expect(find.text('Đã đặt đơn hàng'), findsOneWidget);
+    await tester.tap(find.byTooltip('Xem tất cả đơn mua'));
+    await tester.pumpAndSettle();
     expect(find.text('Tất cả'), findsOneWidget);
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/design_tokens.dart';
 import '../../catalog/presentation/product_detail_screen.dart';
 import '../../catalog/presentation/product_list_screen.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
@@ -64,30 +65,32 @@ class WishlistScreen extends ConsumerWidget {
               ),
             );
           }
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = (constraints.maxWidth / 190).floor().clamp(2, 6);
-              return GridView.builder(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisExtent: 290,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                ),
-                itemCount: saved.length,
-                itemBuilder: (context, index) => ProductCard(
-                  product: saved[index],
-                  compact: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          ProductDetailScreen(productId: saved[index].id),
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.contentMaxWidth,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) => GridView.builder(
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: ProductCard.gridDelegate(
+                    context,
+                    constraints.maxWidth - 32,
+                  ),
+                  itemCount: saved.length,
+                  itemBuilder: (context, index) => ProductCard(
+                    product: saved[index],
+                    compact: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ProductDetailScreen(productId: saved[index].id),
+                      ),
                     ),
                   ),
                 ),
-              );
-            },
+              ),
+            ),
           );
         },
       ),

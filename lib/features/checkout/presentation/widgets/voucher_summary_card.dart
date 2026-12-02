@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme/design_tokens.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../domain/checkout_quote.dart';
 import '../vouchers_screen.dart';
@@ -19,8 +20,7 @@ class VoucherSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final selected = DemoVoucher.find(voucherCode ?? '');
     final applied = selected != null && selected.discountFor(subtotal) > 0
         ? selected
@@ -40,11 +40,21 @@ class VoucherSummaryCard extends StatelessWidget {
         ? 'Còn ${formatVnd(next.spendNeeded(subtotal))} để dùng ${next.code}'
         : 'Xem điều kiện các mã ưu đãi';
 
+    Future<void> openPicker() async {
+      final code = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) =>
+              VouchersScreen(subtotal: subtotal, selectedCode: applied?.code),
+        ),
+      );
+      if (context.mounted && code != null) onChanged(code);
+    }
+
     return Material(
       color: colors.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: Column(
@@ -56,7 +66,9 @@ class VoucherSummaryCard extends StatelessWidget {
               Icons.confirmation_number_outlined,
               color: colors.primary,
             ),
-            title: Text(applied?.code ?? 'Chọn mã ưu đãi'),
+            title: Text(
+              applied == null ? 'Chọn mã ưu đãi' : 'Đã áp dụng ${applied.code}',
+            ),
             subtitle: Text(subtitle),
             trailing: applied == null
                 ? const Icon(Icons.chevron_right)
@@ -65,17 +77,7 @@ class VoucherSummaryCard extends StatelessWidget {
                     onPressed: () => onChanged(null),
                     icon: const Icon(Icons.close),
                   ),
-            onTap: () async {
-              final code = await Navigator.of(context).push<String>(
-                MaterialPageRoute(
-                  builder: (_) => VouchersScreen(
-                    subtotal: subtotal,
-                    selectedCode: applied?.code,
-                  ),
-                ),
-              );
-              if (context.mounted && code != null) onChanged(code);
-            },
+            onTap: openPicker,
           ),
           if (canImprove)
             Padding(
@@ -90,13 +92,14 @@ class VoucherSummaryCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (applied != null && !canImprove)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Text(
-                'Bạn đang dùng mã tiết kiệm nhất cho đơn này',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.secondary,
+          if (applied != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12, bottom: 4),
+                child: TextButton(
+                  onPressed: openPicker,
+                  child: const Text('Đổi mã'),
                 ),
               ),
             ),

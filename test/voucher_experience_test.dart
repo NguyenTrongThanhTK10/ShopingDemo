@@ -200,6 +200,40 @@ void main() {
     },
   );
 
+  testWidgets('eligible offer applies to the cart and survives reopening it', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(cartProvider.notifier).add(product, product.variants.first);
+    await mount(tester, container, const VouchersScreen());
+
+    final firstOffer = find.byKey(const ValueKey('voucher-LUMI10'));
+    final apply = find.descendant(
+      of: firstOffer,
+      matching: find.text('Áp dụng vào giỏ'),
+    );
+    await reveal(tester, apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(find.byType(CartScreen), findsOneWidget);
+    expect(find.text('Đã áp dụng LUMI10'), findsOneWidget);
+    expect(find.text('359.100 ₫'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(find.text('Đang áp dụng LUMI10'), findsOneWidget);
+    await tester.tap(find.byTooltip('Xem giỏ hàng'));
+    await tester.pumpAndSettle();
+    expect(find.text('359.100 ₫'), findsOneWidget);
+    await tester.tap(find.text('Thanh toán'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã tiết kiệm 39.900 ₫'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'cart drops an ineligible code and does not silently reapply it',
     (tester) async {

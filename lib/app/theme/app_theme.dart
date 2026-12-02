@@ -19,7 +19,7 @@ abstract final class AppTheme {
           seedColor: AppColors.coral,
           brightness: brightness,
         ).copyWith(
-          primary: isDark ? const Color(0xFFFF8B69) : AppColors.coral,
+          primary: isDark ? const Color(0xFFFFA085) : AppColors.coralDark,
           onPrimary: isDark ? const Color(0xFF38190E) : AppColors.white,
           primaryContainer: isDark
               ? const Color(0xFF563026)
@@ -47,8 +47,11 @@ abstract final class AppTheme {
           outline: outline,
           outlineVariant: outline,
           surfaceContainerLow: isDark
-              ? const Color(0xFF2D3734)
-              : const Color(0xFFF5F6F8),
+              ? const Color(0xFF2B282D)
+              : const Color(0xFFF6F0EB),
+          surfaceContainerHighest: isDark
+              ? const Color(0xFF38343A)
+              : const Color(0xFFF0E8E0),
         );
 
     final textTheme = ThemeData(useMaterial3: true, brightness: brightness)
@@ -56,26 +59,27 @@ abstract final class AppTheme {
         .apply(bodyColor: foreground, displayColor: foreground)
         .copyWith(
           headlineLarge: TextStyle(
-            fontSize: 29,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            fontSize: 32,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1,
+            height: 1.15,
             color: foreground,
           ),
           headlineMedium: TextStyle(
-            fontSize: 23,
+            fontSize: 24,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
             color: foreground,
           ),
           titleLarge: TextStyle(
-            fontSize: 19,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
+            letterSpacing: -0.45,
             color: foreground,
           ),
           titleMedium: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             color: foreground,
           ),
           bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: foreground),
@@ -84,6 +88,11 @@ abstract final class AppTheme {
           labelLarge: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
+          ),
+          labelMedium: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            height: 1.24,
           ),
         );
 
@@ -99,6 +108,7 @@ abstract final class AppTheme {
         foregroundColor: foreground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: textTheme.titleLarge,
       ),
@@ -106,13 +116,17 @@ abstract final class AppTheme {
         color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surface,
         selectedColor: colorScheme.primaryContainer,
         side: BorderSide(color: outline),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
       ),
       tabBarTheme: TabBarThemeData(
         labelColor: colorScheme.primary,
@@ -126,7 +140,7 @@ abstract final class AppTheme {
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           textStyle: textTheme.labelLarge,
         ),
@@ -137,9 +151,17 @@ abstract final class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           side: BorderSide(color: outline),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           textStyle: textTheme.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          textStyle: textTheme.labelLarge,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -150,11 +172,11 @@ abstract final class AppTheme {
           vertical: AppSpacing.sm,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(color: outline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           borderSide: BorderSide(color: outline),
         ),
       ),
@@ -162,8 +184,8 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
         elevation: 0,
-        height: 64,
-        indicatorColor: Colors.transparent,
+        indicatorColor: colorScheme.primaryContainer,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/design_tokens.dart';
 import '../../../voice_search/presentation/widgets/voice_search_button.dart';
 import '../../domain/product_search_suggestions.dart';
 import '../providers/catalog_providers.dart';
@@ -44,7 +45,11 @@ class _CatalogSearchFieldState extends ConsumerState<CatalogSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      borderSide: BorderSide(color: colors.outlineVariant),
+    );
     return RawAutocomplete<String>(
       textEditingController: widget.controller,
       focusNode: _focusNode,
@@ -96,10 +101,11 @@ class _CatalogSearchFieldState extends ConsumerState<CatalogSearchField> {
                 ],
               ),
               filled: true,
-              fillColor: theme.scaffoldBackgroundColor,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
+              fillColor: colors.surfaceContainerLow,
+              border: border,
+              enabledBorder: border,
+              focusedBorder: border.copyWith(
+                borderSide: BorderSide(color: colors.primary, width: 1.5),
               ),
             ),
           ),
@@ -121,7 +127,7 @@ class _SearchSuggestions extends StatelessWidget {
       key: const ValueKey('search-suggestions'),
       elevation: 4,
       color: colors.surface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 320),

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/design_tokens.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../cart/presentation/cart_screen.dart';
 import '../../cart/domain/cart_line.dart';
 import '../../cart/presentation/providers/cart_provider.dart';
 import '../../checkout/presentation/checkout_screen.dart';
 import '../../chat/presentation/chat_screen.dart';
+import '../../profile/presentation/providers/delivery_details_provider.dart';
 import '../../reviews/presentation/providers/review_providers.dart';
 import '../../reviews/presentation/widgets/product_reviews_section.dart';
 import '../../wishlist/presentation/providers/wishlist_provider.dart';
@@ -243,6 +245,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         final variant = _selectedVariant(product);
         final stock = variant?.stock ?? 0;
         final price = variant?.price ?? product.price;
+        final deliveryAddress = ref.watch(deliveryDetailsProvider)?.address;
+        final shippingDetails = [
+          if (product.deliveryEstimate case final estimate?)
+            'Giao dự kiến $estimate',
+          if (product.shipFrom case final origin?) 'Gửi từ $origin',
+        ].join(' · ');
         final oldPrice = product.oldPrice;
         final showOldPrice =
             oldPrice != null && oldPrice > price && price == product.price;
@@ -256,10 +264,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 child: IconButton(
                   tooltip: 'Mở giỏ hàng',
                   onPressed: _openCart,
-                  icon: Badge(
+                  icon: Badge.count(
+                    count: cartCount,
+                    maxCount: 99,
                     isLabelVisible: cartCount > 0,
-                    label: Text(cartCount > 99 ? '99+' : '$cartCount'),
-                    child: const Icon(Icons.shopping_cart_outlined),
+                    child: const Icon(Icons.shopping_bag_outlined),
                   ),
                 ),
               ),
@@ -267,7 +276,9 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.formMaxWidth,
+              ),
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -313,8 +324,14 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                   style: Theme.of(context).textTheme.titleSmall,
                                 ),
                                 const SizedBox(height: 4),
+                                if (shippingDetails.isNotEmpty) ...[
+                                  Text(shippingDetails),
+                                  const SizedBox(height: 4),
+                                ],
                                 Text(
-                                  'Thêm địa chỉ nhận hàng ở bước thanh toán.',
+                                  deliveryAddress == null
+                                      ? 'Thêm địa chỉ ở bước thanh toán'
+                                      : 'Giao đến $deliveryAddress',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
@@ -623,7 +640,7 @@ class _ProductBottomBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
     );
     final buttonTextStyle = theme.textTheme.labelLarge?.copyWith(
       fontSize: 13,
@@ -641,7 +658,9 @@ class _ProductBottomBar extends StatelessWidget {
           child: Align(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.formMaxWidth,
+              ),
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -683,7 +702,6 @@ class _ProductBottomBar extends StatelessWidget {
                         icon: const Icon(Icons.add_shopping_cart_rounded),
                         label: const Text(
                           'Thêm vào giỏ',
-                          maxLines: 2,
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -704,7 +722,6 @@ class _ProductBottomBar extends StatelessWidget {
                         ),
                         child: Text(
                           onBuy == null ? 'Hết hàng' : 'Mua ngay',
-                          maxLines: 2,
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -734,7 +751,7 @@ class _ProductShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 40,
+    width: 44,
     child: Tooltip(
       message: tooltip,
       child: Material(

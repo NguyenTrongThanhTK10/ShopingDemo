@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme/design_tokens.dart';
 import '../../domain/product.dart';
 import 'product_artwork.dart';
 
@@ -30,16 +31,31 @@ class ProductImage extends StatelessWidget {
       );
     }
 
-    return Image.asset(
-      paths[imageIndex],
-      width: double.infinity,
-      height: double.infinity,
-      fit: fit,
-      semanticLabel: 'Ảnh ${product.name}',
-      errorBuilder: (context, error, stackTrace) => ProductArtwork(
-        emoji: product.emoji,
-        label: product.name,
-        compact: compact,
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Image.asset(
+        paths[imageIndex],
+        width: double.infinity,
+        height: double.infinity,
+        cacheWidth: compact ? 600 : null,
+        fit: fit,
+        semanticLabel: 'Ảnh ${product.name}',
+        frameBuilder: (context, child, frame, synchronouslyLoaded) {
+          if (synchronouslyLoaded || MediaQuery.disableAnimationsOf(context)) {
+            return child;
+          }
+          return AnimatedOpacity(
+            opacity: frame == null ? 0 : 1,
+            duration: AppMotion.transition,
+            curve: Curves.easeOutCubic,
+            child: child,
+          );
+        },
+        errorBuilder: (context, error, stackTrace) => ProductArtwork(
+          emoji: product.emoji,
+          label: product.name,
+          compact: compact,
+        ),
       ),
     );
   }

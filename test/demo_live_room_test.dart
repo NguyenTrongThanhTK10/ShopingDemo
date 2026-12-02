@@ -33,6 +33,20 @@ void main() {
     expect(find.text('LIVE MẪU'), findsOneWidget);
     expect(find.text('Phiên quảng bá sản phẩm mô phỏng'), findsOneWidget);
     expect(find.text('Tai nghe không dây Melo Air'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live-host-scene')), findsOneWidget);
+    expect(find.text('Sản phẩm ghim · 1/3'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Xem cận cảnh sản phẩm'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('live-host-scene')), findsNothing);
+    await tester.tap(find.byTooltip('Về góc người bán'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('live-host-scene')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Tạm dừng tự chuyển'));
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pumpAndSettle();
+    expect(find.text('Sản phẩm ghim · 1/3'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('live-next-product')));
     await tester.pumpAndSettle();
@@ -42,7 +56,18 @@ void main() {
       find.byKey(const ValueKey('live-comment-field')),
       '  Cho xem bàn phím  ',
     );
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 320 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('live-comment-send')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('live-comment-send')));
+    tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(find.text('Bạn: Cho xem bàn phím'), findsOneWidget);
 
@@ -58,6 +83,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sản phẩm trong live mẫu'), findsOneWidget);
     expect(find.text('Tai nghe không dây Melo Air'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ghim Tai nghe không dây Melo Air'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sản phẩm ghim · 1/3'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('live-products-button')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Đang ghim'), findsOneWidget);
     await tester.tap(find.byTooltip('Đóng danh sách'));
     await tester.pumpAndSettle();
 

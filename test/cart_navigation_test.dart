@@ -84,6 +84,36 @@ void main() {
     },
   );
 
+  testWidgets('home category shortcut selects the tab and opens a category', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const ProviderScope(child: LumiMarketApp()));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-feed')),
+        matching: find.text('Danh mục'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(find.text('Khám phá danh mục'), findsOneWidget);
+
+    await tester.tap(find.text('Công nghệ'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Tai nghe không dây Melo Air'), findsOneWidget);
+    expect(find.text('Áo sơ mi linen dáng rộng'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 390.0, 900.0]) {
     testWidgets('bottom bar has five tabs at ${width.toInt()}px', (
       tester,

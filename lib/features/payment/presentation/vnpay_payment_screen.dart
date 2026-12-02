@@ -8,9 +8,14 @@ import 'package:shopingdemo/features/orders/presentation/providers/orders_provid
 import '../domain/payment_types.dart';
 
 class VnpayPaymentScreen extends ConsumerStatefulWidget {
-  const VnpayPaymentScreen({super.key, required this.order});
+  const VnpayPaymentScreen({
+    super.key,
+    required this.order,
+    this.returnToOrder = false,
+  });
 
   final DemoOrder order;
+  final bool returnToOrder;
 
   @override
   ConsumerState<VnpayPaymentScreen> createState() => _VnpayPaymentScreenState();
@@ -89,6 +94,11 @@ class _VnpayPaymentScreenState extends ConsumerState<VnpayPaymentScreen>
           paymentStatus: PaymentStatus.paid,
           orderStatus: 'Đã thanh toán qua VNPAY',
         );
+
+    if (widget.returnToOrder) {
+      Navigator.of(context).pop();
+      return;
+    }
 
     final updatedOrder = widget.order.copyWith(
       paymentStatus: PaymentStatus.paid,

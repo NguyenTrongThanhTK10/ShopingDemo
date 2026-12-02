@@ -1,19 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shopingdemo/core/utils/money_formatter.dart';
-import 'package:shopingdemo/features/cart/domain/cart_line.dart';
-import 'package:shopingdemo/features/catalog/presentation/widgets/product_image.dart';
-import 'package:shopingdemo/features/orders/domain/demo_order.dart';
-import 'package:shopingdemo/features/orders/presentation/providers/orders_provider.dart';
-import 'package:shopingdemo/features/payment/domain/payment_types.dart';
-import 'package:shopingdemo/features/payment/presentation/vietqr_payment_screen.dart';
-import 'package:shopingdemo/features/payment/presentation/vnpay_payment_screen.dart';
-import 'package:shopingdemo/features/reviews/presentation/providers/review_providers.dart';
-import 'package:shopingdemo/features/reviews/presentation/widgets/review_form_sheet.dart';
 
-import 'widgets/order_actions.dart';
-import 'widgets/order_timeline.dart';
+import '../../../app/theme/design_tokens.dart';
+import '../../../core/utils/money_formatter.dart';
 import '../../catalog/domain/filter_products.dart';
+import '../../catalog/presentation/widgets/product_image.dart';
+import '../domain/demo_order.dart';
+import 'order_tracking_screen.dart';
+import 'providers/orders_provider.dart';
+import 'widgets/order_status_badge.dart';
 
 class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key, this.initialStage});
@@ -102,14 +97,22 @@ class _OrdersTab extends StatelessWidget {
   Widget build(BuildContext context) {
     if (orders.isEmpty) return _EmptyOrders(stage: stage, searching: searching);
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: orders.length + 1,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        if (index == 0) return const _DemoNotice();
-        return _OrderCard(order: orders[index - 1]);
-      },
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.formMaxWidth,
+        ),
+        child: ListView.separated(
+          key: PageStorageKey(stage),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          itemCount: orders.length + 1,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            if (index == 0) return const _DemoNotice();
+            return _OrderCard(order: orders[index - 1]);
+          },
+        ),
+      ),
     );
   }
 }
@@ -142,346 +145,120 @@ class _DemoNotice extends StatelessWidget {
   }
 }
 
-class _OrderCard extends ConsumerWidget {
+class _OrderCard extends StatelessWidget {
   const _OrderCard({required this.order});
 
   final DemoOrder order;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).colorScheme;
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final first = order.items.firstOrNull;
     final itemCount = order.items.fold<int>(
       0,
       (sum, line) => sum + line.quantity,
     );
+    final finished =
+        order.stage == OrderStage.completed ||
+        order.stage == OrderStage.canceled;
     return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(color: colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        shape: const Border(),
-        collapsedShape: const Border(),
-        tilePadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        title: Text(
-          order.id,
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(fontWeight: FontWeight.w600),
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => OrderTrackingScreen(orderId: order.id),
+          ),
         ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text('${_formatDate(order.createdAt)} · $itemCount sản phẩm'),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _StatusPill(status: order.stage.label),
-            const SizedBox(width: 4),
-            const Icon(Icons.expand_more),
-          ],
-        ),
-        children: [
-          const Divider(height: 16),
-          for (var i = 0; i < order.items.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            _OrderLine(
-              line: order.items[i],
-              completedOrderId: order.stage == OrderStage.completed
-                  ? order.id
-                  : null,
-            ),
-          ],
-          const Divider(height: 24),
-          _OrderAmount(label: 'Tiền hàng', amount: order.subtotal),
-          _OrderAmount(label: 'Phí giao hàng', amount: order.shippingFee),
-          if (order.discount > 0)
-            _OrderAmount(
-              label: 'Ưu đãi ${order.voucherCode}',
-              amount: -order.discount,
-            ),
-          const SizedBox(height: 8),
-          Row(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(child: Text('Tổng thanh toán')),
-              Text(
-                formatVnd(order.total),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colors.primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Giao đến ${order.recipient} · ${order.phone}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              order.address,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (order.note.isNotEmpty) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Ghi chú: ${order.note}'),
-            ),
-            const SizedBox(height: 12),
-          ],
-          OrderTimeline(order: order),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(
-              children: [
-                Icon(order.paymentMethod.icon, size: 18, color: colors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        order.paymentMethod.title,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        order.paymentStatus.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: order.paymentStatus.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (order.stage == OrderStage.awaitingPayment &&
-                    order.paymentStatus != PaymentStatus.paid &&
-                    order.paymentMethod != PaymentMethod.cod)
-                  FilledButton.tonal(
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    onPressed: () {
-                      if (order.paymentMethod == PaymentMethod.vietQr) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => VietQrPaymentScreen(order: order),
-                          ),
-                        );
-                      } else if (order.paymentMethod == PaymentMethod.vnpay) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => VnpayPaymentScreen(order: order),
-                          ),
-                        );
-                      }
-                    },
-                    child: const Text(
-                      'Thanh toán ngay',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (order.stage != OrderStage.completed &&
-              order.stage != OrderStage.canceled &&
-              (order.paymentMethod == PaymentMethod.cod ||
-                  order.paymentStatus == PaymentStatus.paid)) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => ref
-                    .read(ordersProvider.notifier)
-                    .completeDemoOrder(order.id),
-                icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: const Text('Mô phỏng nhận hàng'),
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          OrderActions(order: order),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: status == OrderStage.completed.label
-            ? colors.secondaryContainer
-            : status == OrderStage.canceled.label
-            ? colors.surfaceContainerLow
-            : colors.primaryContainer,
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Text(
-        status,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: status == OrderStage.completed.label
-              ? colors.onSecondaryContainer
-              : status == OrderStage.canceled.label
-              ? colors.onSurfaceVariant
-              : colors.onPrimaryContainer,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _OrderAmount extends StatelessWidget {
-  const _OrderAmount({required this.label, required this.amount});
-  final String label;
-  final int amount;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ),
-        Text(
-          amount < 0 ? '-${formatVnd(-amount)}' : formatVnd(amount),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
-    ),
-  );
-}
-
-class _OrderLine extends ConsumerWidget {
-  const _OrderLine({required this.line, this.completedOrderId});
-
-  final CartLine line;
-  final String? completedOrderId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final orderId = completedOrderId;
-    final reviews = orderId == null
-        ? null
-        : ref.watch(productReviewsProvider(line.product.id)).value;
-    final alreadyReviewed =
-        reviews?.any(
-          (review) =>
-              review.orderId == orderId && review.variantId == line.variant.id,
-        ) ??
-        false;
-    return Column(
-      children: [
-        Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: ProductImage(
-                  product: line.product,
-                  imageIndex: line.variant.imageIndex ?? 0,
-                  compact: true,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    line.product.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Text(order.id, style: theme.textTheme.titleSmall),
+                  OrderStatusBadge(stage: order.stage),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _formatDate(order.createdAt),
+                style: theme.textTheme.bodySmall,
+              ),
+              if (first != null) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: ProductImage(
+                          product: first.product,
+                          imageIndex: first.variant.imageIndex ?? 0,
+                          compact: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            first.product.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '$itemCount sản phẩm',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const Divider(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      formatVnd(order.total),
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${line.variant.label} · x${line.quantity}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      finished ? 'Xem chi tiết' : 'Theo dõi đơn',
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: colors.primary,
+                    size: 18,
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(formatVnd(line.subtotal)),
-          ],
-        ),
-        if (orderId != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: alreadyReviewed
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      'Đã đánh giá',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                    ),
-                  )
-                : TextButton.icon(
-                    onPressed: reviews == null
-                        ? null
-                        : () async {
-                            final sent = await showReviewFormSheet(
-                              context,
-                              targets: [
-                                ProductReviewTarget(
-                                  orderId: orderId,
-                                  product: line.product,
-                                  variant: line.variant,
-                                ),
-                              ],
-                            );
-                            if (context.mounted && sent == true) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Đã gửi đánh giá của bạn'),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
-                    icon: const Icon(Icons.rate_review_outlined, size: 16),
-                    label: const Text('Đánh giá'),
-                  ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -496,7 +273,7 @@ class _EmptyOrders extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,

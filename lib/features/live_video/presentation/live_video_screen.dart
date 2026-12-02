@@ -9,32 +9,20 @@ import '../../catalog/presentation/providers/catalog_providers.dart';
 import '../../catalog/presentation/widgets/product_image.dart';
 import '../domain/demo_live_session.dart';
 import 'demo_live_room_screen.dart';
+import 'widgets/live_scene.dart';
 
 class LiveVideoScreen extends ConsumerWidget {
   const LiveVideoScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final headerColor = theme.brightness == Brightness.dark
-        ? AppColors.profileHeaderDark
-        : AppColors.profileHeaderLight;
     final products = ref.watch(productsProvider);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: headerColor,
-          foregroundColor: Colors.white,
-          title: Text(
-            'Live & Video',
-            style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
-          ),
+          title: const Text('Live & Video'),
           bottom: const TabBar(
-            labelColor: Colors.white,
-            unselectedLabelColor: Color(0xFFEDEDED),
-            indicatorColor: Colors.white,
-            dividerColor: Colors.transparent,
             tabs: [
               Tab(text: 'Live'),
               Tab(text: 'Video'),
@@ -80,83 +68,127 @@ class _MediaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLive = type == _MediaType.live;
+    if (type == _MediaType.live) return _LiveFeed(products: products);
     final picks = products.take(6).toList();
-    final theme = Theme.of(context);
-    List<Product> productsFor(DemoLiveSession session) => products
-        .where((product) => session.productIds.contains(product.id))
-        .toList();
-
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.formMaxWidth,
+        ),
         child: ListView(
-          key: ValueKey(isLive ? 'live-feed' : 'video-feed'),
+          key: const ValueKey('video-feed'),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-            if (isLive) ...[
-              Text('Phiên live mẫu', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 5),
-              Text(
-                'Xem thử cách shop giới thiệu sản phẩm và mua hàng trong live.',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 14),
-              for (final session in demoLiveSessions)
-                if (productsFor(session).isNotEmpty) ...[
-                  _LiveSessionCard(
-                    session: session,
-                    cover: productsFor(session).first,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DemoLiveRoomScreen(
-                          session: session,
-                          products: productsFor(session),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              if (products.isEmpty) const _MediaNotice(isLive: true),
-            ] else
-              const _MediaNotice(isLive: false),
+            const _MediaNotice(isLive: false),
             if (picks.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text(
-                isLive ? 'Sản phẩm từ các shop' : 'Sản phẩm nổi bật',
-                style: theme.textTheme.titleLarge,
+                'Sản phẩm nổi bật',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              if (isLive)
-                for (final product in picks) ...[
-                  _LiveProductTile(
-                    product: product,
-                    onTap: () => _openProduct(context, product),
+              LayoutBuilder(
+                builder: (context, constraints) => GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: picks.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: constraints.maxWidth >= 600 ? 3 : 2,
+                    mainAxisExtent: 244,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
                   ),
-                  const SizedBox(height: 10),
-                ]
-              else
-                LayoutBuilder(
-                  builder: (context, constraints) => GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: picks.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: constraints.maxWidth >= 600 ? 3 : 2,
-                      mainAxisExtent: 244,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemBuilder: (context, index) {
-                      final product = picks[index];
-                      return _VideoProductTile(
-                        product: product,
-                        onTap: () => _openProduct(context, product),
-                      );
-                    },
-                  ),
+                  itemBuilder: (context, index) {
+                    final product = picks[index];
+                    return _VideoProductTile(
+                      product: product,
+                      onTap: () => _openProduct(context, product),
+                    );
+                  },
                 ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveFeed extends StatelessWidget {
+  const _LiveFeed({required this.products});
+
+  final List<Product> products;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = {for (final product in products) product.id: product};
+    final rooms = [
+      for (final session in demoLiveSessions)
+        if (session.productIds.any(catalog.containsKey))
+          (
+            session: session,
+            products: [
+              for (final id in session.productIds)
+                ?catalog[id],
+            ],
+          ),
+    ];
+
+    Widget roomCard(int index, {bool featured = false}) {
+      final room = rooms[index];
+      return _LiveSessionCard(
+        session: room.session,
+        cover: room.products.first,
+        productCount: room.products.length,
+        featured: featured,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => DemoLiveRoomScreen(
+              session: room.session,
+              products: room.products,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.formMaxWidth,
+        ),
+        child: ListView(
+          key: const ValueKey('live-feed'),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          children: [
+            Text(
+              'Phiên live mẫu',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 12),
+            if (rooms.isEmpty)
+              const _MediaNotice(isLive: true)
+            else ...[
+              roomCard(0, featured: true),
+              if (rooms.length > 1) ...[
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 270 ? 2 : 1;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * 12) / columns;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (var index = 1; index < rooms.length; index++)
+                          SizedBox(width: width, child: roomCard(index)),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ],
           ],
         ),
@@ -198,7 +230,7 @@ class _MediaNotice extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             isLive
-                ? 'Khi shop bắt đầu phát trực tiếp, nội dung sẽ xuất hiện tại đây.'
+                ? 'Các phiên mẫu sẽ xuất hiện khi tải được sản phẩm của shop.'
                 : 'Video giới thiệu sản phẩm sẽ xuất hiện tại đây.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
@@ -213,161 +245,125 @@ class _LiveSessionCard extends StatelessWidget {
   const _LiveSessionCard({
     required this.session,
     required this.cover,
+    required this.productCount,
+    required this.featured,
     required this.onTap,
   });
 
   final DemoLiveSession session;
   final Product cover;
+  final int productCount;
+  final bool featured;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: ValueKey('demo-live-${session.id}'),
-        onTap: onTap,
-        child: SizedBox(
-          height: 190,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ProductImage(product: cover),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.black12, Colors.black87],
-                  ),
-                ),
-              ),
-              const Center(
-                child: Icon(
-                  Icons.play_circle_fill_rounded,
-                  color: Colors.white70,
-                  size: 52,
-                ),
-              ),
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDC3B28),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'LIVE MẪU',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 14,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      session.shopName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      session.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final text = Theme.of(context).textTheme;
+    final textGrowth = (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
+      0.0,
+      20.0,
     );
-  }
-}
-
-class _LiveProductTile extends StatelessWidget {
-  const _LiveProductTile({required this.product, required this.onTap});
-
-  final Product product;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: 82,
-                  height: 82,
-                  child: ProductImage(product: product),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.shopName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(color: colors.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatVnd(product.price),
-                      style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(color: colors.primary),
-                    ),
+      color: const Color(0xFF2B2227),
+      borderRadius: BorderRadius.circular(
+        featured ? AppRadius.xl : AppRadius.lg,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: (featured ? 230 : 213) + textGrowth * 3,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            LiveHostImage(
+              session: session,
+              product: cover,
+              alignment: featured
+                  ? const Alignment(0, -.48)
+                  : Alignment.topCenter,
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black26,
+                    Colors.transparent,
+                    Color(0xF4171419),
                   ],
+                  stops: [0, .25, 1],
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
-            ],
-          ),
+            ),
+            Padding(
+              padding: EdgeInsets.all(featured ? 14 : 9),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const DemoLiveBadge(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              session.shopName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelMedium?.copyWith(
+                                color: Colors.white70,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              session.title,
+                              maxLines: featured ? 2 : 3,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  (featured ? text.titleLarge : text.titleSmall)
+                                      ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                            ),
+                            if (featured) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                '$productCount sản phẩm · Vào phòng',
+                                style: text.labelMedium?.copyWith(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (featured) ...[
+                        const SizedBox(width: 8),
+                        const CircleAvatar(
+                          radius: 21,
+                          backgroundColor: Color(0xEFFFFFFF),
+                          foregroundColor: Color(0xFF492528),
+                          child: Icon(Icons.play_arrow_rounded, size: 26),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: ValueKey('demo-live-${session.id}'),
+                onTap: onTap,
+              ),
+            ),
+          ],
         ),
       ),
     );

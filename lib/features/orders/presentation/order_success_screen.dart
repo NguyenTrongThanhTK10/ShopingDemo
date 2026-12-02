@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shopingdemo/core/utils/money_formatter.dart';
 import 'package:shopingdemo/features/orders/domain/demo_order.dart';
-import 'package:shopingdemo/features/orders/presentation/orders_screen.dart';
+import 'package:shopingdemo/features/orders/presentation/order_tracking_screen.dart';
 
 class OrderSuccessScreen extends StatelessWidget {
   const OrderSuccessScreen({super.key, required this.order});
@@ -91,7 +91,12 @@ class OrderSuccessScreen extends StatelessWidget {
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: () => Navigator.of(context).pushReplacement(
-                MaterialPageRoute<void>(builder: (_) => const OrdersScreen()),
+                MaterialPageRoute<void>(
+                  builder: (_) => OrderTrackingScreen(
+                    orderId: order.id,
+                    showOrderListLink: true,
+                  ),
+                ),
               ),
               icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('Xem đơn hàng'),

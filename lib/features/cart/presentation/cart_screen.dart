@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shopingdemo/app/theme/design_tokens.dart';
 import 'package:shopingdemo/core/utils/money_formatter.dart';
 import 'package:shopingdemo/features/cart/domain/cart_line.dart';
 import 'package:shopingdemo/features/cart/presentation/providers/cart_provider.dart';
@@ -9,71 +10,70 @@ import 'package:shopingdemo/features/catalog/presentation/widgets/product_image.
 import 'package:shopingdemo/features/catalog/presentation/widgets/quantity_stepper.dart';
 import 'package:shopingdemo/features/chat/presentation/chat_screen.dart';
 import 'package:shopingdemo/features/checkout/presentation/checkout_screen.dart';
+import 'package:shopingdemo/features/checkout/presentation/providers/cart_voucher_provider.dart';
 import 'package:shopingdemo/features/checkout/domain/checkout_quote.dart';
 import 'package:shopingdemo/features/checkout/presentation/widgets/voucher_summary_card.dart';
 
-class CartScreen extends ConsumerStatefulWidget {
+class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
 
   @override
-  ConsumerState<CartScreen> createState() => _CartScreenState();
-}
-
-class _CartScreenState extends ConsumerState<CartScreen> {
-  String? _voucherCode;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartProvider);
-    final colors = Theme.of(context).colorScheme;
-    ref.listen(cartProvider, (_, next) {
-      final voucher = DemoVoucher.find(_voucherCode ?? '');
-      if (voucher != null && voucher.discountFor(next.selectedSubtotal) == 0) {
-        setState(() => _voucherCode = null);
-      }
-    });
-    final voucher = DemoVoucher.find(_voucherCode ?? '');
+    final voucherCode = ref.watch(cartVoucherProvider);
+    final voucher = DemoVoucher.find(voucherCode ?? '');
     final discount = voucher?.discountFor(cart.selectedSubtotal) ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: Text('Giỏ hàng (${cart.totalQuantity})')),
       body: cart.isEmpty
           ? const _EmptyCart()
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    children: [
-                      _InfoBanner(colors: colors),
-                      const SizedBox(height: 8),
-                      for (final shop in _groupByShop(cart.items).entries) ...[
-                        _ShopCartCard(
-                          shopId: shop.key,
-                          shopName: shop.value.first.product.shopName,
-                          lines: shop.value,
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: VoucherSummaryCard(
-                          subtotal: cart.selectedSubtotal,
-                          voucherCode: _voucherCode,
-                          onChanged: (code) =>
-                              setState(() => _voucherCode = code),
-                        ),
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppBreakpoints.formMaxWidth,
+                ),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+                  children: [
+                    for (final shop in _groupByShop(cart.items).entries) ...[
+                      _ShopCartCard(
+                        key: ValueKey(shop.key),
+                        shopId: shop.key,
+                        shopName: shop.value.first.product.shopName,
+                        lines: shop.value,
                       ),
+                      const SizedBox(height: 12),
                     ],
-                  ),
+                    VoucherSummaryCard(
+                      subtotal: cart.selectedSubtotal,
+                      voucherCode: voucherCode,
+                      onChanged: (code) {
+                        final notifier = ref.read(cartVoucherProvider.notifier);
+                        if (code == null) {
+                          notifier.remove();
+                        } else if (!notifier.apply(code)) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Giỏ hàng hiện chưa đủ điều kiện dùng mã.',
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ],
                 ),
-                _CartCheckoutBar(
-                  selectedCount: cart.selectedCount,
-                  subtotal: cart.selectedSubtotal,
-                  discount: discount,
-                  voucherCode: discount > 0 ? _voucherCode : null,
-                ),
-              ],
+              ),
+            ),
+      bottomNavigationBar: cart.isEmpty
+          ? null
+          : _CartCheckoutBar(
+              selectedCount: cart.selectedCount,
+              subtotal: cart.selectedSubtotal,
+              discount: discount,
+              voucherCode: discount > 0 ? voucherCode : null,
             ),
     );
   }
@@ -87,37 +87,9 @@ Map<String, List<CartLine>> _groupByShop(List<CartLine> lines) {
   return grouped;
 }
 
-class _InfoBanner extends StatelessWidget {
-  const _InfoBanner({required this.colors});
-
-  final ColorScheme colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.zero,
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.local_shipping_outlined, color: colors.onPrimaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Chọn sản phẩm và mã ưu đãi. Phí giao hàng được xác nhận khi thanh toán.',
-              style: TextStyle(color: colors.onPrimaryContainer),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ShopCartCard extends ConsumerWidget {
   const _ShopCartCard({
+    super.key,
     required this.shopId,
     required this.shopName,
     required this.lines,
@@ -136,7 +108,10 @@ class _ShopCartCard extends ConsumerWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colors.surface,
-      shape: const RoundedRectangleBorder(),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Column(
         children: [
           Padding(
@@ -187,9 +162,9 @@ class _ShopCartCard extends ConsumerWidget {
               ],
             ),
           ),
-          for (var index = 0; index < lines.length; index++) ...[
-            if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-            _CartLineTile(line: lines[index]),
+          for (final line in lines) ...[
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            _CartLineTile(key: ValueKey(line.id), line: line),
           ],
         ],
       ),
@@ -198,7 +173,7 @@ class _ShopCartCard extends ConsumerWidget {
 }
 
 class _CartLineTile extends ConsumerWidget {
-  const _CartLineTile({required this.line});
+  const _CartLineTile({super.key, required this.line});
 
   final CartLine line;
 
@@ -209,7 +184,7 @@ class _CartLineTile extends ConsumerWidget {
     final stock = line.variant.stock;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 10, 12, 14),
+      padding: const EdgeInsets.fromLTRB(0, 10, 10, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -222,8 +197,8 @@ class _CartLineTile extends ConsumerWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: SizedBox(
-              width: 68,
-              height: 68,
+              width: 60,
+              height: 60,
               child: ProductImage(
                 product: line.product,
                 imageIndex: line.variant.imageIndex ?? 0,
@@ -231,7 +206,7 @@ class _CartLineTile extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,8 +218,11 @@ class _CartLineTile extends ConsumerWidget {
                       child: InkWell(
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) =>
-                                ProductDetailScreen(productId: line.product.id),
+                            builder: (_) => ProductDetailScreen(
+                              productId: line.product.id,
+                              initialVariantId: line.variant.id,
+                              initialImageIndex: line.variant.imageIndex ?? 0,
+                            ),
                           ),
                         ),
                         child: Text(
@@ -267,7 +245,7 @@ class _CartLineTile extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   line.variant.label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -312,82 +290,116 @@ class _CartCheckoutBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
     final cart = ref.watch(cartProvider);
-    final allSelected = cart.items.every((line) => line.selected);
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(top: BorderSide(color: colors.outlineVariant)),
-        ),
-        child: Row(
-          children: [
-            Checkbox(
-              key: const ValueKey('select-all-cart'),
-              semanticLabel: 'Chọn tất cả sản phẩm',
-              value: allSelected,
-              onChanged: (value) =>
-                  ref.read(cartProvider.notifier).selectAll(value ?? false),
+    final theme = Theme.of(context);
+    final allSelected = selectedCount == cart.items.length;
+    void toggleSelection() =>
+        ref.read(cartProvider.notifier).selectAll(!allSelected);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.formMaxWidth,
             ),
-            GestureDetector(
-              onTap: () =>
-                  ref.read(cartProvider.notifier).selectAll(!allSelected),
-              child: const SizedBox(
-                width: 36,
-                child: FittedBox(
-                  child: Text('Tất cả', style: TextStyle(fontSize: 12)),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Đã chọn $selectedCount',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      formatVnd(subtotal - discount),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.bold,
+                  Row(
+                    children: [
+                      MergeSemantics(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          onTap: toggleSelection,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Checkbox(
+                                key: const ValueKey('select-all-cart'),
+                                tristate: true,
+                                value: allSelected
+                                    ? true
+                                    : selectedCount == 0
+                                    ? false
+                                    : null,
+                                onChanged: (_) => toggleSelection(),
+                              ),
+                              const Text('Tất cả'),
+                              const SizedBox(width: 8),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                      Expanded(
+                        child: Text(
+                          'Đã chọn $selectedCount/${cart.items.length}',
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
                   ),
-                  if (discount > 0)
-                    Text(
-                      'Giảm ${formatVnd(discount)}',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.secondary),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Tạm tính', style: theme.textTheme.bodySmall),
+                            Text(
+                              formatVnd(subtotal - discount),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (discount > 0)
+                              Text(
+                                'Giảm ${formatVnd(discount)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.secondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                          onPressed: selectedCount == 0
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CheckoutScreen(
+                                      initialVoucherCode: voucherCode,
+                                    ),
+                                  ),
+                                ),
+                          child: const Text(
+                            'Thanh toán',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 108,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                onPressed: selectedCount == 0
-                    ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              CheckoutScreen(initialVoucherCode: voucherCode),
-                        ),
-                      ),
-                child: const FittedBox(child: Text('Thanh toán')),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -401,7 +413,7 @@ class _EmptyCart extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -410,6 +422,7 @@ class _EmptyCart extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               'Giỏ hàng đang trống',
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),

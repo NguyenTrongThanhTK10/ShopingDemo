@@ -59,7 +59,7 @@ void main() {
       final appBar = tester.widget<AppBar>(find.byType(AppBar).first);
       final expectedHeaderColor = theme.brightness == Brightness.dark
           ? const Color(0xFFC74526)
-          : const Color(0xFFEE4D2D);
+          : const Color(0xFFB53D28);
       expect(appBar.backgroundColor, expectedHeaderColor);
       expect(title.left, greaterThanOrEqualTo(header.left));
       expect(title.right, lessThanOrEqualTo(header.right));
