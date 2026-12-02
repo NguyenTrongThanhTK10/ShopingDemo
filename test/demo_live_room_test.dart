@@ -31,7 +31,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('demo-live-room')), findsOneWidget);
     expect(find.text('LIVE MẪU'), findsOneWidget);
-    expect(find.text('Phiên quảng bá sản phẩm mô phỏng'), findsOneWidget);
+    expect(find.text('Góc công nghệ: nghe nhạc và làm việc'), findsOneWidget);
     expect(find.text('Tai nghe không dây Melo Air'), findsOneWidget);
     expect(find.byKey(const ValueKey('live-host-scene')), findsOneWidget);
     expect(find.text('Sản phẩm ghim · 1/3'), findsOneWidget);
@@ -93,9 +93,20 @@ void main() {
     await tester.tap(find.byTooltip('Đóng danh sách'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const ValueKey('live-products-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('live-choose-earbuds')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kem sữa'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-product-selection')));
+    await tester.pumpAndSettle();
+    expect(container.read(cartProvider).totalQuantity, 2);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const ValueKey('live-cart-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Giỏ hàng (1)'), findsOneWidget);
+    expect(find.text('Giỏ hàng (2)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

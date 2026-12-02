@@ -14,6 +14,7 @@ import '../../catalog/presentation/widgets/product_image.dart';
 import '../../catalog/presentation/widgets/product_selection_sheet.dart';
 import '../domain/demo_live_session.dart';
 import 'widgets/live_scene.dart';
+import 'widgets/live_product_sheet.dart';
 
 /// A local shopping room with an illustrated broadcast and session controls.
 class DemoLiveRoomScreen extends ConsumerStatefulWidget {
@@ -132,21 +133,26 @@ class _DemoLiveRoomScreenState extends ConsumerState<DemoLiveRoomScreen> {
 
   Future<void> _showProducts() async {
     _commentFocus.unfocus();
-    final index = await showModalBottomSheet<int>(
+    final result = await showModalBottomSheet<LiveProductSheetResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheetContext) => _LiveProductSheet(
+      builder: (_) => LiveProductSheet(
         products: widget.products,
         pinnedIndex: _productIndex,
-        onOpenProduct: (product) {
-          Navigator.of(sheetContext).pop();
-          _openProduct(product);
-        },
       ),
     );
-    if (mounted && index != null) _selectProduct(index);
+    if (!mounted || result == null) return;
+    final (index, action) = result;
+    switch (action) {
+      case LiveProductSheetAction.pin:
+        _selectProduct(index);
+      case LiveProductSheetAction.details:
+        _openProduct(widget.products[index]);
+      case LiveProductSheetAction.addToCart:
+        await _addToCart(widget.products[index]);
+    }
   }
 
   @override
@@ -310,6 +316,9 @@ class _DemoLiveRoomScreenState extends ConsumerState<DemoLiveRoomScreen> {
                                   controller: _commentController,
                                   focusNode: _commentFocus,
                                   keyboardAppearance: Brightness.dark,
+                                  inputFormatters: [
+                                    LengthLimitingTextInputFormatter(280),
+                                  ],
                                   cursorColor: Colors.white,
                                   style: textTheme.bodyMedium?.copyWith(
                                     color: Colors.white,
@@ -410,29 +419,14 @@ class _LiveRoomHeader extends StatelessWidget {
             ),
             const SizedBox(width: 9),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    session.shopName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    'Phiên quảng bá sản phẩm mô phỏng',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelSmall?.copyWith(
-                      color: Colors.white70,
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
+              child: Text(
+                session.shopName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -493,22 +487,38 @@ class _LiveMessage extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xB5221F25),
-        borderRadius: BorderRadius.circular(11),
+  Widget build(BuildContext context) {
+    final separator = message.indexOf(': ');
+    final author = separator < 0 ? '' : message.substring(0, separator + 2);
+    final content = separator < 0 ? message : message.substring(separator + 2);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xBC221F25),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: author,
+                style: const TextStyle(
+                  color: Color(0xFFFFC1AE),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              TextSpan(text: content),
+            ],
+          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Colors.white),
+        ),
       ),
-      child: Text(
-        message,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: Colors.white),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _PinnedProduct extends StatelessWidget {
@@ -600,7 +610,7 @@ class _PinnedProduct extends StatelessWidget {
                       child: Row(
                         key: ValueKey(product.id),
                         children: [
-                          _LiveProductPhoto(product: product),
+                          LiveProductPhoto(product: product),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -644,7 +654,15 @@ class _PinnedProduct extends StatelessWidget {
                       disabledBackgroundColor: Colors.white12,
                       disabledForegroundColor: Colors.white60,
                     ),
-                    child: Text(onAdd == null ? 'Hết hàng' : 'Thêm'),
+                    child: Text(
+                      onAdd == null ? 'Hết hàng' : 'Thêm',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: onAdd == null
+                            ? Colors.white60
+                            : const Color(0xFF38190E),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -654,100 +672,4 @@ class _PinnedProduct extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LiveProductSheet extends StatelessWidget {
-  const _LiveProductSheet({
-    required this.products,
-    required this.pinnedIndex,
-    required this.onOpenProduct,
-  });
-
-  final List<Product> products;
-  final int pinnedIndex;
-  final ValueChanged<Product> onOpenProduct;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      top: false,
-      child: FractionallySizedBox(
-        heightFactor: .58,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Sản phẩm trong live mẫu',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Đóng danh sách',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                itemCount: products.length,
-                separatorBuilder: (_, _) => const Divider(height: 16),
-                itemBuilder: (context, index) {
-                  final product = products[index];
-                  return ListTile(
-                    contentPadding: const EdgeInsets.only(left: 4, right: 0),
-                    leading: _LiveProductPhoto(product: product),
-                    title: Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(formatVnd(product.price)),
-                    trailing: IconButton.filledTonal(
-                      tooltip: index == pinnedIndex
-                          ? 'Đang ghim'
-                          : 'Ghim ${product.name}',
-                      onPressed: index == pinnedIndex
-                          ? null
-                          : () => Navigator.of(context).pop(index),
-                      icon: Icon(
-                        index == pinnedIndex
-                            ? Icons.push_pin_rounded
-                            : Icons.push_pin_outlined,
-                        size: 19,
-                      ),
-                    ),
-                    onTap: () => onOpenProduct(product),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LiveProductPhoto extends StatelessWidget {
-  const _LiveProductPhoto({required this.product});
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(AppRadius.md),
-    child: SizedBox(
-      width: 50,
-      height: 50,
-      child: ProductImage(product: product, compact: true),
-    ),
-  );
 }

@@ -16,12 +16,20 @@ class LiveVideoScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
     final products = ref.watch(productsProvider);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Live & Video'),
+          title: Text(
+            'Live & Video',
+            style: text.bodyLarge?.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.45,
+            ),
+          ),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Live'),
@@ -128,10 +136,7 @@ class _LiveFeed extends StatelessWidget {
         if (session.productIds.any(catalog.containsKey))
           (
             session: session,
-            products: [
-              for (final id in session.productIds)
-                ?catalog[id],
-            ],
+            products: [for (final id in session.productIds) ?catalog[id]],
           ),
     ];
 

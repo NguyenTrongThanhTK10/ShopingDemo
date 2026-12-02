@@ -24,8 +24,8 @@ const demoLiveSessions = <DemoLiveSession>[
     title: 'Góc công nghệ: nghe nhạc và làm việc',
     productIds: ['earbuds', 'keyboard', 'camera'],
     talkingPoints: [
-      'Melo Studio: Cùng xem các món công nghệ nổi bật hôm nay.',
-      'Melo Studio: Chạm sản phẩm để chọn màu và xem chi tiết nhé.',
+      'Melo Studio: Chào mọi người! Mình bắt đầu với Melo Air nhé.',
+      'Melo Studio: Muốn xem kỹ mẫu nào thì nhắn mình nha.',
     ],
   ),
   DemoLiveSession(
@@ -35,8 +35,8 @@ const demoLiveSessions = <DemoLiveSession>[
     title: 'Chăm da và chọn màu son mỗi ngày',
     productIds: ['serum', 'lip-tint'],
     talkingPoints: [
-      'Mori Beauty: Bắt đầu với serum cấp ẩm dịu nhẹ.',
-      'Mori Beauty: Mở giỏ sản phẩm để xem thêm màu son.',
+      'Mori Beauty: Mình thử serum cấp ẩm trước nhé.',
+      'Mori Beauty: Mọi người muốn xem màu son nào?',
     ],
   ),
   DemoLiveSession(
